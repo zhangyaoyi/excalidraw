@@ -1,24 +1,28 @@
+name: excalidraw-workspace
+
 services:
   excalidraw:
     build:
       context: .
-      args:
-        - NODE_ENV=development
-    container_name: excalidraw
+      target: workspace
+    restart: unless-stopped
+    stop_grace_period: 45s
+    init: true
+    read_only: true
+    user: "${WORKSPACE_UID:-1000}:${WORKSPACE_GID:-1000}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "3000:80"
-    restart: on-failure
-    stdin_open: true
-    healthcheck:
-      disable: true
+      - "127.0.0.1:${WORKSPACE_PORT:-3003}:3000"
     environment:
-      - NODE_ENV=development
+      WORKSPACE_TOKEN: ${WORKSPACE_TOKEN:-}
+      WORKSPACE_HOSTS: ${WORKSPACE_HOSTS:-localhost:${WORKSPACE_PORT:-3003},127.0.0.1:${WORKSPACE_PORT:-3003},127.0.0.1:3000}
+      WORKSPACE_ORIGINS: ${WORKSPACE_ORIGINS:-http://localhost:${WORKSPACE_PORT:-3003},http://127.0.0.1:${WORKSPACE_PORT:-3003}}
     volumes:
-      - ./:/opt/node_app/app:delegated
-      - ./package.json:/opt/node_app/package.json
-      - ./pnpm-lock.yaml:/opt/node_app/pnpm-lock.yaml
-      - ./pnpm-workspace.yaml:/opt/node_app/pnpm-workspace.yaml
-      - notused:/opt/node_app/app/node_modules
-
-volumes:
-  notused:
+      - type: bind
+        source: ${WORKSPACE_DATA_DIR:-./data}
+        target: /data
+        bind:
+          create_host_path: false

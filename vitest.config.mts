@@ -11,8 +11,8 @@ export default defineConfig({
   },
   //@ts-ignore
   test: {
-    // git worktrees created inside this checkout have their own test runs
-    exclude: [...configDefaults.exclude, "worktree-*/**"],
+    // Worktrees and the Node workspace server have their own test runs.
+    exclude: [...configDefaults.exclude, "worktree-*/**", "workspace-server/**"],
     // Since hooks are running in stack in v2, which means all hooks run serially whereas
     // we need to run them in parallel
     sequence: {

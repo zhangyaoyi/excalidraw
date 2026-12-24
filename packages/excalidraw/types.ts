@@ -977,6 +977,8 @@ export interface ExcalidrawProps {
     button: "down" | "up";
     pointersMap: Gesture["pointers"];
   }) => void;
+  /** Handles a dropped scene file that would otherwise replace the canvas. */
+  onSceneFileDrop?: (file: File, scene: ImportedDataState) => Promise<void>;
   onPaste?: (
     data: ClipboardData,
     event: ClipboardEvent | null,

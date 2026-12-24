@@ -155,6 +155,12 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: Number(envVars.VITE_APP_PORT || 3000),
+      proxy:
+        envVars.VITE_APP_WORKSPACE_ENABLED === "true"
+          ? {
+              "^/api/(health|workspaces|trash)(/|$)": "http://127.0.0.1:3002",
+            }
+          : undefined,
       // open the browser
       open: true,
     },

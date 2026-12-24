@@ -112,6 +112,7 @@ import {
   isCollaborationLink,
 } from "./data";
 
+import { WorkspaceShell } from "./components/workspace/WorkspaceShell";
 import { updateStaleImageStatuses } from "./data/FileManager";
 import { FileStatusStore } from "./data/fileStatusStore";
 import {
@@ -126,6 +127,11 @@ import {
   LocalData,
   localStorageQuotaExceededAtom,
 } from "./data/LocalData";
+import {
+  isWorkspaceHash,
+  normalizeWorkspaceHash,
+  workspaceBuild,
+} from "./data/workspace/client";
 import { isBrowserStorageStateNewer } from "./data/tabSync";
 import { ShareDialog, shareDialogStateAtom } from "./share/ShareDialog";
 import CollabError, { collabErrorIndicatorAtom } from "./collab/CollabError";
@@ -367,7 +373,11 @@ const initializeScene = async (opts: {
   return { scene: null, isExternalScene: false };
 };
 
-const ExcalidrawWrapper = () => {
+const ExcalidrawWrapper = ({
+  openWorkspace,
+}: {
+  openWorkspace?: () => void;
+}) => {
   const excalidrawAPI = useExcalidrawAPI();
 
   const [errorMessage, setErrorMessage] = useState("");
@@ -563,6 +573,12 @@ const ExcalidrawWrapper = () => {
 
     const onHashChange = async (event: HashChangeEvent) => {
       event.preventDefault();
+      if (
+        workspaceBuild &&
+        isWorkspaceHash(normalizeWorkspaceHash(window.location.hash))
+      ) {
+        return;
+      }
       const libraryUrlTokens = parseLibraryTokensFromUrl();
       if (!libraryUrlTokens) {
         if (
@@ -1011,6 +1027,7 @@ const ExcalidrawWrapper = () => {
           </Region>
         )}
         <AppMainMenu
+          openWorkspace={!isCollaborating ? openWorkspace : undefined}
           theme={appTheme}
           refresh={() => forceRefresh((prev) => !prev)}
         />
@@ -1259,7 +1276,15 @@ const ExcalidrawApp = () => {
     <TopErrorBoundary>
       <Provider store={appJotaiStore}>
         <ExcalidrawAPIProvider>
-          <ExcalidrawWrapper />
+          {workspaceBuild ? (
+            <WorkspaceShell
+              renderExternalEditor={(openWorkspace) => (
+                <ExcalidrawWrapper openWorkspace={openWorkspace} />
+              )}
+            />
+          ) : (
+            <ExcalidrawWrapper />
+          )}
         </ExcalidrawAPIProvider>
       </Provider>
     </TopErrorBoundary>

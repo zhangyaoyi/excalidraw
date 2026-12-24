@@ -1,5 +1,6 @@
 packages:
   - excalidraw-app
+  - workspace-server
   - packages/*
   - examples/*
 

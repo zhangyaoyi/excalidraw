@@ -10950,6 +10950,10 @@ class App extends React.Component<AppProps, AppState> {
             });
             return;
           }
+          if (this.props.onSceneFileDrop) {
+            await this.props.onSceneFileDrop(file, scene);
+            return;
+          }
           this.syncActionResult({
             ...scene,
             appState: {
@@ -11101,6 +11105,10 @@ class App extends React.Component<AppProps, AppState> {
             retainSeed: true,
             preserveFrameChildrenOrder: true,
           });
+          return;
+        }
+        if (this.props.onSceneFileDrop) {
+          await this.props.onSceneFileDrop(file, ret.data);
           return;
         }
         // restore the fractional indices by mutating elements

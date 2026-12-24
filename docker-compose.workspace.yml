@@ -1,0 +1,4 @@
+# Compatibility entry point for existing workspace deployment commands.
+name: excalidraw-workspace
+include:
+  - ./docker-compose.yml

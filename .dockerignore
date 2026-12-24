@@ -5,6 +5,7 @@
 !.npmrc
 !.prettierrc
 !excalidraw-app/
+!workspace-server/
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
