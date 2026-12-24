@@ -1,11 +1,9 @@
 import {
   Excalidraw,
-  LiveCollaborationTrigger,
   Region,
   TTDDialogTrigger,
   CaptureUpdateAction,
   reconcileElements,
-  useEditorInterface,
   ExcalidrawAPIProvider,
   useExcalidrawAPI,
 } from "@excalidraw/excalidraw";
@@ -14,6 +12,7 @@ import { getDefaultAppState } from "@excalidraw/excalidraw/appState";
 import { CommandPalette } from "@excalidraw/excalidraw/components/CommandPalette/CommandPalette";
 import { DEFAULT_CATEGORIES } from "@excalidraw/excalidraw/components/CommandPalette/categories";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
+import { FilledButton } from "@excalidraw/excalidraw/components/FilledButton";
 import { OverwriteConfirmDialog } from "@excalidraw/excalidraw/components/OverwriteConfirm/OverwriteConfirm";
 import { openConfirmModal } from "@excalidraw/excalidraw/components/OverwriteConfirm/OverwriteConfirmState";
 import { ShareableLinkDialog } from "@excalidraw/excalidraw/components/ShareableLinkDialog";
@@ -41,7 +40,6 @@ import {
   XBrandIcon,
   DiscordIcon,
   ExcalLogo,
-  usersIcon,
   exportToPlus,
   share,
   youtubeIcon,
@@ -382,8 +380,6 @@ const ExcalidrawWrapper = () => {
   const { editorTheme, appTheme, setAppTheme } = useHandleAppTheme();
 
   const [langCode, setLangCode] = useAppLangCode();
-
-  const editorInterface = useEditorInterface();
 
   // initial state
   // ---------------------------------------------------------------------------
@@ -841,11 +837,6 @@ const ExcalidrawWrapper = () => {
 
   const localStorageQuotaExceeded = useAtomValue(localStorageQuotaExceededAtom);
 
-  const onCollabDialogOpen = useCallback(
-    () => setShareDialogState({ isOpen: true, type: "collaborationOnly" }),
-    [setShareDialogState],
-  );
-
   // ---------------------------------------------------------------------------
   // onExport — intercepts file save to wait for pending image loads
   // ---------------------------------------------------------------------------
@@ -930,29 +921,6 @@ const ExcalidrawWrapper = () => {
       );
     },
   };
-  const ExcalidrawPlusAppCommand = {
-    label: "Sign up",
-    category: DEFAULT_CATEGORIES.links,
-    predicate: true,
-    icon: <div style={{ width: 14 }}>{ExcalLogo}</div>,
-    keywords: [
-      "excalidraw",
-      "plus",
-      "cloud",
-      "server",
-      "signin",
-      "login",
-      "signup",
-    ],
-    perform: () => {
-      window.open(
-        `${
-          import.meta.env.VITE_APP_PLUS_APP
-        }?utm_source=excalidraw&utm_medium=app&utm_content=command_palette`,
-        "_blank",
-      );
-    },
-  };
 
   return (
     <div
@@ -1024,11 +992,9 @@ const ExcalidrawWrapper = () => {
           <Region area="top-right">
             {/* not while collaborating (the collaborator list needs the
                 room); first to go once it doesn't fit */}
-            {!isCollaborating && (
+            {!isCollaborating && !isExcalidrawPlusSignedUser && (
               <Region.Item collapse="hide" priority={1} mobile="hide">
-                <ExcalidrawPlusPromoBanner
-                  isSignedIn={isExcalidrawPlusSignedUser}
-                />
+                <ExcalidrawPlusPromoBanner />
               </Region.Item>
             )}
             {collabError.message && (
@@ -1038,29 +1004,23 @@ const ExcalidrawWrapper = () => {
             )}
             <Region.Item collapse="render" priority={10} mobile="hide">
               {({ collapsed }) => (
-                <LiveCollaborationTrigger
-                  isCollaborating={isCollaborating}
-                  onSelect={() =>
-                    setShareDialogState({ isOpen: true, type: "share" })
-                  }
-                  editorInterface={editorInterface}
-                  iconOnly={collapsed}
+                <FilledButton
+                  size="large"
+                  variant={collapsed ? "icon" : "filled"}
+                  icon={collapsed ? share : undefined}
+                  title={t("labels.share")}
+                  label={t("labels.share")}
+                  onClick={() => setShareDialogState({ isOpen: true })}
                 />
               )}
             </Region.Item>
           </Region>
         )}
         <AppMainMenu
-          onCollabDialogOpen={onCollabDialogOpen}
-          isCollaborating={isCollaborating}
-          isCollabEnabled={isCollabAvailable}
           theme={appTheme}
           refresh={() => forceRefresh((prev) => !prev)}
         />
-        <AppWelcomeScreen
-          onCollabDialogOpen={onCollabDialogOpen}
-          isCollabEnabled={isCollabAvailable}
-        />
+        <AppWelcomeScreen />
         <OverwriteConfirmDialog>
           <OverwriteConfirmDialog.Actions.ExportToImage />
           <OverwriteConfirmDialog.Actions.SaveToDisk />
@@ -1134,26 +1094,6 @@ const ExcalidrawWrapper = () => {
         <CommandPalette
           customCommandPaletteItems={[
             {
-              label: t("labels.liveCollaboration"),
-              category: DEFAULT_CATEGORIES.app,
-              predicate: isCollabAvailable,
-              keywords: [
-                "team",
-                "multiplayer",
-                "share",
-                "public",
-                "session",
-                "invite",
-              ],
-              icon: usersIcon,
-              perform: () => {
-                setShareDialogState({
-                  isOpen: true,
-                  type: "collaborationOnly",
-                });
-              },
-            },
-            {
               label: t("roomDialog.button_stopSession"),
               category: DEFAULT_CATEGORIES.app,
               predicate: () => !!collabAPI?.isCollaborating(),
@@ -1188,11 +1128,9 @@ const ExcalidrawWrapper = () => {
                 "publish",
                 "snapshot",
                 "url",
-                "collaborate",
-                "invite",
               ],
               perform: async () => {
-                setShareDialogState({ isOpen: true, type: "share" });
+                setShareDialogState({ isOpen: true });
               },
             },
             {
@@ -1270,14 +1208,7 @@ const ExcalidrawWrapper = () => {
                 );
               },
             },
-            ...(isExcalidrawPlusSignedUser
-              ? [
-                  {
-                    ...ExcalidrawPlusAppCommand,
-                    label: "Sign in / Go to Excalidraw+",
-                  },
-                ]
-              : [ExcalidrawPlusCommand, ExcalidrawPlusAppCommand]),
+            ExcalidrawPlusCommand,
 
             {
               label: t("overwriteConfirm.action.excalidrawPlus.button"),
