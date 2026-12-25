@@ -59,25 +59,57 @@ export const WorkspaceBackupStatus = ({
     status.state === "error" && status.lastError
       ? `${text}: ${status.lastError}`
       : status.lastPushAt
-      ? `${text} (${new Date(status.lastPushAt).toLocaleString()})`
+      ? `${t("workspace.backupOpenGitea")} · ${text} (${new Date(
+          status.lastPushAt,
+        ).toLocaleString()})`
+      : status.webUrl
+      ? `${t("workspace.backupOpenGitea")} · ${text}`
       : text;
+
+  const content = (
+    <span className="workspace-backup-state" role="status">
+      {status.state === "error" ? warning : GitBranchIcon}
+      <span className="workspace-backup-label">{text}</span>
+    </span>
+  );
+
+  if (compact) {
+    if (status.webUrl) {
+      return (
+        <a
+          className="workspace-backup-status is-compact is-link"
+          data-state={status.state}
+          href={status.webUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("workspace.backupOpenGitea")}
+          title={title}
+        >
+          {content}
+          <span className="workspace-backup-ext" aria-hidden="true">
+            {ExternalLinkIcon}
+          </span>
+        </a>
+      );
+    }
+    return (
+      <span
+        className="workspace-backup-status is-compact"
+        data-state={status.state}
+        title={title}
+      >
+        {content}
+      </span>
+    );
+  }
 
   return (
     <span
-      className={`workspace-backup-status${compact ? " is-compact" : ""}`}
+      className="workspace-backup-status"
       data-state={status.state}
       title={title}
     >
-      <span className="workspace-backup-state" role="status">
-        {status.state === "error" ? (
-          warning
-        ) : status.state === "syncing" || status.state === "pending" ? (
-          <span className="workspace-status-dot" aria-hidden="true" />
-        ) : (
-          GitBranchIcon
-        )}
-        <span className="workspace-backup-label">{text}</span>
-      </span>
+      {content}
       {status.webUrl && (
         <a
           className="workspace-backup-link"

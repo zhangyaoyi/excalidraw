@@ -309,7 +309,7 @@ export const WorkspaceEditor = ({
         </span>
         {backupStatus?.enabled && (
           <>
-            <span className="workspace-sync-divider" aria-hidden="true" />
+            <span className="workspace-sync-sep" aria-hidden="true" />
             <WorkspaceBackupStatus status={backupStatus} compact />
           </>
         )}
