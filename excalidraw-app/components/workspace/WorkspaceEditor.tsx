@@ -37,6 +37,8 @@ import type {
 } from "../../data/workspace/client";
 import type { SaveStatus } from "../../data/workspace/save";
 
+const TRANSIENT_STATUS_DELAY_MS = 2500;
+
 export function downloadScene(
   ownerWindow: Window,
   scene: string,
@@ -100,6 +102,10 @@ export const WorkspaceEditor = ({
   onOpenFiles,
 }: Props) => {
   const [status, setStatus] = useState<SaveStatus>("saved");
+  const [displayStatus, setDisplayStatus] = useState<SaveStatus>("saved");
+  const statusRef = useRef<SaveStatus>("saved");
+  statusRef.current = status;
+  const displayTimerRef = useRef<number | null>(null);
   const [message, setMessage] = useState<string>();
   const [draftFailed, setDraftFailed] = useState(false);
   const onCheckRef = useRef(onCheck);
@@ -140,6 +146,36 @@ export const WorkspaceEditor = ({
       },
     );
   }, [client, ownerWindow, path, recoveredDraft, revision]);
+
+  useEffect(() => {
+    if (status === "saved" || status === "conflict" || status === "failed") {
+      if (displayTimerRef.current !== null) {
+        ownerWindow.clearTimeout(displayTimerRef.current);
+        displayTimerRef.current = null;
+      }
+      setDisplayStatus(status);
+      return;
+    }
+    if (displayStatus !== "saved") {
+      setDisplayStatus(status);
+      return;
+    }
+    if (displayTimerRef.current === null) {
+      displayTimerRef.current = ownerWindow.setTimeout(() => {
+        displayTimerRef.current = null;
+        setDisplayStatus(statusRef.current);
+      }, TRANSIENT_STATUS_DELAY_MS);
+    }
+  }, [displayStatus, ownerWindow, status]);
+
+  useEffect(() => {
+    return () => {
+      if (displayTimerRef.current !== null) {
+        ownerWindow.clearTimeout(displayTimerRef.current);
+        displayTimerRef.current = null;
+      }
+    };
+  }, [ownerWindow]);
 
   useEffect(() => {
     const ownerDocument = ownerWindow.document;
@@ -257,18 +293,18 @@ export const WorkspaceEditor = ({
         <span
           className="workspace-save-state"
           role="status"
-          data-status={status}
+          data-status={displayStatus}
           title={message || t(`workspace.${status}`)}
         >
-          {status === "saved" ? (
+          {displayStatus === "saved" ? (
             checkIcon
-          ) : status === "conflict" || status === "failed" ? (
+          ) : displayStatus === "conflict" || displayStatus === "failed" ? (
             warning
           ) : (
             <span className="workspace-status-dot" aria-hidden="true" />
           )}
           <span className="workspace-save-label">
-            {t(`workspace.${status}`)}
+            {t(`workspace.${displayStatus}`)}
           </span>
         </span>
         {backupStatus?.enabled && (
@@ -278,7 +314,7 @@ export const WorkspaceEditor = ({
           </>
         )}
       </div>
-      {status !== "saved" && (
+      {displayStatus !== "saved" && (
         <WorkspaceActionsMenu label={t("workspace.saveActions")}>
           {status !== "conflict" && (
             <button onClick={() => void save.save(true)}>

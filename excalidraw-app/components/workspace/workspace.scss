@@ -405,8 +405,12 @@
   }
 
   &[data-status="saved"] {
-    color: var(--workspace-success);
-    background: var(--workspace-success-bg);
+    color: var(--workspace-muted);
+    background: transparent;
+
+    svg {
+      color: var(--workspace-success);
+    }
   }
 
   &[data-status="saving"] {
@@ -415,7 +419,7 @@
 
     .workspace-status-dot {
       background: var(--ws-accent);
-      animation: workspace-pulse 1s ease-in-out infinite;
+      animation: workspace-pulse 1.4s ease-in-out infinite;
     }
   }
 
@@ -445,12 +449,10 @@
 @keyframes workspace-pulse {
   0%,
   100% {
-    opacity: 0.35;
-    transform: scale(0.85);
+    opacity: 0.5;
   }
   50% {
     opacity: 1;
-    transform: scale(1.1);
   }
 }
 
