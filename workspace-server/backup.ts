@@ -1,6 +1,12 @@
 import { join } from "node:path";
 
-import { backupBranch, backupURL, gitRunner, remoteTip } from "./backup-git.ts";
+import {
+  backupBranch,
+  backupURL,
+  backupWebURL,
+  gitRunner,
+  remoteTip,
+} from "./backup-git.ts";
 import { buildMirror, validMirrorPath } from "./backup-mirror.ts";
 import {
   atomicBackupFile,
@@ -19,6 +25,7 @@ export type BackupState = {
   state: "idle" | "pending" | "syncing" | "error";
   lastPushAt: string | null;
   lastError: string | null;
+  webUrl?: string;
 };
 
 export const disabledBackup: BackupState = {
@@ -31,6 +38,7 @@ export const disabledBackup: BackupState = {
 type BackupOptions = {
   directory: string;
   remote: string;
+  webUrl?: string;
   user: string;
   token: string;
   delay?: number;
@@ -241,6 +249,10 @@ export class WorkspaceBackup {
     this.log = log;
     this.makeRunner = makeRunner;
     this.retry = this.delay;
+    const webUrl = backupWebURL(options.webUrl);
+    if (webUrl) {
+      this.status.webUrl = webUrl.href;
+    }
   }
 
   private get delay() {

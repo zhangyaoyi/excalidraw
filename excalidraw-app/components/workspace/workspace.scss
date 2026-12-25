@@ -3606,8 +3606,26 @@
 }
 
 .workspace-backup-status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
   color: var(--workspace-muted);
   font-size: 0.75rem;
+}
+
+.workspace-backup-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--workspace-text);
+  text-underline-offset: 0.15em;
+
+  svg {
+    display: block;
+    width: 0.75rem;
+    height: 0.75rem;
+  }
 }
 
 .workspace-files > .workspace-backup-status {

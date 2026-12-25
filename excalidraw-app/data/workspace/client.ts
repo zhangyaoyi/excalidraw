@@ -58,6 +58,7 @@ export type BackupStatus = {
   state: "idle" | "pending" | "syncing" | "error";
   lastPushAt: string | null;
   lastError: string | null;
+  webUrl?: string;
 };
 export type TrashEntry = {
   id: string;
@@ -111,12 +112,30 @@ export class WorkspaceClient {
     ) {
       throw new Error("Workspace service unavailable.");
     }
-    return {
+    const status: BackupStatus = {
       enabled: data.enabled,
       state: data.state,
       lastPushAt: data.lastPushAt,
       lastError: data.lastError,
     };
+    if (typeof data.webUrl === "string") {
+      const owner = this.ownerWindow as Window & typeof globalThis;
+      try {
+        const url = new owner.URL(data.webUrl);
+        if (
+          (url.protocol === "https:" || url.protocol === "http:") &&
+          !url.username &&
+          !url.password &&
+          !url.search &&
+          !url.hash
+        ) {
+          status.webUrl = url.href;
+        }
+      } catch {
+        // The link is optional and does not affect the backup status.
+      }
+    }
+    return status;
   }
 
   async request<T>(

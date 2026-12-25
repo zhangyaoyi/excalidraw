@@ -65,6 +65,7 @@ docker compose -f docker-compose.yml -f docker-compose.backup.yml up -d gitea
 
 ```dotenv
 WORKSPACE_GIT_URL=http://gitea:3000/workspace/excalidraw.git
+WORKSPACE_GIT_WEB_URL=http://127.0.0.1:3008/workspace/excalidraw
 WORKSPACE_GIT_USER=workspace
 WORKSPACE_GIT_TOKEN=
 ```
@@ -75,7 +76,7 @@ WORKSPACE_GIT_TOKEN=
 docker compose -f docker-compose.yml -f docker-compose.backup.yml up -d --build --wait
 ```
 
-网页端口可用 `GITEA_PORT` 修改。直接运行工作区服务时也可设置上述三个变量，另用 `WORKSPACE_GIT_DIR` 指定一个位于源数据之外、仅用于本备份的空目录。
+网页端口可用 `GITEA_PORT` 修改。`WORKSPACE_GIT_WEB_URL` 是可选的浏览器访问地址。配置后，首页和侧栏的备份状态旁会显示「打开 Gitea」。使用反向代理时填写用户实际访问的仓库地址。直接运行工作区服务时也可设置这些变量，另用 `WORKSPACE_GIT_DIR` 指定一个位于源数据之外、仅用于本备份的空目录。
 
 在 Gitea 中打开文档并进入历史页，选择旧提交后下载原始 `.excalidraw`，再通过工作区的「导入场景」创建新文档。Gitea 28.5 的按路径历史未跟随改名。查找改名或移动前的版本时，从仓库提交列表打开改名前的提交，按旧路径下载。分支分叉时，自动备份保留双方提交，最新快照仍使用工作区内容。
 

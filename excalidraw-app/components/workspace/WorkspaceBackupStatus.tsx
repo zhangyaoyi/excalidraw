@@ -1,3 +1,4 @@
+import { ExternalLinkIcon } from "@excalidraw/excalidraw/components/icons";
 import { t } from "@excalidraw/excalidraw/i18n";
 
 import { formatRelativeTime } from "./WorkspaceControls";
@@ -31,8 +32,19 @@ export const WorkspaceBackupStatus = ({
   };
 
   return (
-    <span className="workspace-backup-status" role="status">
-      {label()}
+    <span className="workspace-backup-status">
+      <span role="status">{label()}</span>
+      {status.webUrl && (
+        <a
+          className="workspace-backup-link"
+          href={status.webUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t("workspace.backupOpenGitea")}
+          <span aria-hidden="true">{ExternalLinkIcon}</span>
+        </a>
+      )}
     </span>
   );
 };

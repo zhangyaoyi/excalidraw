@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
-import { gitRunner, remoteTip } from "./backup-git.ts";
+import { backupWebURL, gitRunner, remoteTip } from "./backup-git.ts";
 import { allocateNames } from "./backup-mirror.ts";
 import { backupDirectory, mountPathsOverlap } from "./backup-repository.ts";
 import { WorkspaceBackup } from "./backup.ts";
@@ -26,6 +26,22 @@ import { WorkspaceStore } from "./store.ts";
 import type { TestContext } from "node:test";
 
 const run = promisify(execFile);
+
+test("accepts a browser-facing backup URL without credentials", () => {
+  const repo = "https://git.example.test/workspace/excalidraw";
+  assert.equal(backupWebURL(repo)?.href, repo);
+  assert.equal(
+    backupWebURL("http://localhost:3008")?.href,
+    "http://localhost:3008/",
+  );
+  assert.equal(backupWebURL("https://user:token@git.example.test/"), undefined);
+  assert.equal(
+    backupWebURL("https://git.example.test/?token=secret"),
+    undefined,
+  );
+  // eslint-disable-next-line no-script-url -- Verify that script URLs are rejected.
+  assert.equal(backupWebURL("javascript:alert(1)"), undefined);
+});
 const git = async (directory: string, ...args: string[]) =>
   (
     await run("git", [

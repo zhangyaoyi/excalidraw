@@ -84,6 +84,7 @@ async function main() {
               directory:
                 process.env.WORKSPACE_GIT_DIR || resolve(dataDir, "..", "git"),
               remote,
+              webUrl: process.env.WORKSPACE_GIT_WEB_URL,
               token: gitToken,
               user: process.env.WORKSPACE_GIT_USER || "workspace",
             },

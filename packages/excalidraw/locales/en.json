@@ -928,6 +928,7 @@
     "backupFailed": "Backup failed",
     "backupAgo": "Backed up {{time}}",
     "backupNone": "No backup yet",
+    "backupOpenGitea": "Open Gitea",
     "workspaceCount": "{{count}} workspaces",
     "workspaceCountOne": "1 workspace",
     "folderCount": "{{count}} folders",

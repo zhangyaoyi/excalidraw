@@ -14,21 +14,27 @@ export type GitRunner = (
   options?: { network?: boolean; outside?: boolean; input?: string },
 ) => Promise<GitResult>;
 
-export function backupURL(input: string) {
-  let url: URL;
-  try {
-    url = new URL(input);
-  } catch {
-    throw new BackupError("invalid-remote");
+export function backupWebURL(input?: string) {
+  if (!input) {
+    return undefined;
   }
-  if (
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.pathname === "/"
-  ) {
+  try {
+    const url = new URL(input);
+    return (url.protocol === "http:" || url.protocol === "https:") &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+      ? url
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function backupURL(input: string) {
+  const url = backupWebURL(input);
+  if (!url || url.pathname === "/") {
     throw new BackupError("invalid-remote");
   }
   return url.href;
