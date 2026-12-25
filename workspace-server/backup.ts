@@ -45,6 +45,8 @@ type BackupOptions = {
   timeout?: number;
 };
 
+const initialRetryDelay = 60_000;
+
 async function git(run: GitRunner, args: string[], input?: string) {
   const result = await run(args, { input });
   if (result.code) {
@@ -229,7 +231,7 @@ export class WorkspaceBackup {
   private running?: Promise<void>;
   private stopped = false;
   private generation = 0;
-  private retry: number;
+  private retry = initialRetryDelay;
   private layouts: Awaited<ReturnType<typeof buildMirror>>["layouts"] =
     new Map();
   private controller = new AbortController();
@@ -248,7 +250,6 @@ export class WorkspaceBackup {
     this.options = options;
     this.log = log;
     this.makeRunner = makeRunner;
-    this.retry = this.delay;
     const webUrl = backupWebURL(options.webUrl);
     if (webUrl) {
       this.status.webUrl = webUrl.href;
@@ -256,7 +257,7 @@ export class WorkspaceBackup {
   }
 
   private get delay() {
-    return this.options.delay ?? 60_000;
+    return this.options.delay ?? 5 * 60_000;
   }
 
   snapshot() {
@@ -364,7 +365,7 @@ export class WorkspaceBackup {
       }
       this.status.lastError = null;
       this.status.state = current() ? "idle" : "pending";
-      this.retry = this.delay;
+      this.retry = initialRetryDelay;
       if (!current()) {
         this.schedule(this.delay);
       }

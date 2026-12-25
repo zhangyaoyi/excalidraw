@@ -83,7 +83,6 @@ async function fixture(t: TestContext) {
         remote,
         user: "",
         token: "",
-        delay: 60_000,
         ...options,
       },
       (code) => logs.push(code),
@@ -360,6 +359,36 @@ test("remote probes omit credentials from arguments and distinguish errors from 
     auth,
     `Basic ${Buffer.from("test:sample-token").toString("base64")}`,
   );
+});
+
+test("starts a backup five minutes after the last save and retries after one minute", async (t) => {
+  const { root, remote, store, start } = await fixture(t);
+  const ws = await store.createWorkspace("Team");
+  await store.createDocument(ws.id, "A", scene("a"));
+  const backup = start();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+
+  backup.markDirty();
+  t.mock.timers.tick(299_999);
+  assert.equal(backup.snapshot().state, "pending");
+  backup.markDirty();
+  t.mock.timers.tick(299_999);
+  assert.equal(backup.snapshot().state, "pending");
+  t.mock.timers.tick(1);
+  assert.equal(backup.snapshot().state, "syncing");
+  await backup.syncNow();
+  assert.equal(backup.snapshot().state, "idle");
+
+  await rename(remote, join(root, "offline.git"));
+  await backup.syncNow();
+  assert.equal(backup.snapshot().state, "error");
+  t.mock.timers.tick(59_999);
+  assert.equal(backup.snapshot().state, "error");
+  await rename(join(root, "offline.git"), remote);
+  t.mock.timers.tick(1);
+  assert.equal(backup.snapshot().state, "syncing");
+  await backup.syncNow();
+  assert.equal(backup.snapshot().state, "idle");
 });
 
 test("a save during push is published in the next scheduled snapshot", async (t) => {
