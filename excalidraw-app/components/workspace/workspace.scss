@@ -1608,11 +1608,11 @@
   border-radius: var(--workspace-radius-lg);
   border: 1px solid var(--workspace-border);
   background: var(--workspace-card);
-  overflow: hidden;
   box-shadow: var(--workspace-shadow-sm);
 }
 
 .workspace-doc-table-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1620,8 +1620,19 @@
   border-bottom: 1px solid var(--workspace-border);
   transition: background-color 0.12s ease;
 
+  &:first-child {
+    border-start-start-radius: max(0px, calc(var(--workspace-radius-lg) - 1px));
+    border-start-end-radius: max(0px, calc(var(--workspace-radius-lg) - 1px));
+  }
+
   &:last-child {
     border-bottom: 0;
+    border-end-start-radius: max(0px, calc(var(--workspace-radius-lg) - 1px));
+    border-end-end-radius: max(0px, calc(var(--workspace-radius-lg) - 1px));
+  }
+
+  &:has(> .workspace-action-menu[open]) {
+    z-index: 2;
   }
 
   &:hover {
