@@ -218,8 +218,8 @@
   box-shadow: var(--workspace-shadow-sm);
 
   svg {
-    width: 0.95rem;
-    height: 0.95rem;
+    width: 1rem;
+    height: 1rem;
   }
 }
 
@@ -2489,6 +2489,7 @@
   .workspace-brand-mark {
     border: var(--ws-border-width) solid var(--workspace-border);
     background: var(--workspace-primary);
+    color: var(--workspace-on-primary);
     box-shadow: 2px 2px 0 rgba(38, 35, 46, 0.16);
   }
 

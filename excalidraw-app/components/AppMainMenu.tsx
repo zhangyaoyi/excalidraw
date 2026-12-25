@@ -10,6 +10,7 @@ import type { Theme } from "@excalidraw/element/types";
 import { LanguageList } from "../app-language/LanguageList";
 
 import { saveDebugState } from "./DebugCanvas";
+import { WorkspaceIcon } from "./workspace/WorkspaceIcon";
 
 export const AppMainMenu: React.FC<{
   theme: Theme | "system";
@@ -20,7 +21,7 @@ export const AppMainMenu: React.FC<{
   return (
     <MainMenu>
       {props.openWorkspace && (
-        <MainMenu.Item onSelect={props.openWorkspace}>
+        <MainMenu.Item icon={WorkspaceIcon} onSelect={props.openWorkspace}>
           {t("workspace.title")}
         </MainMenu.Item>
       )}

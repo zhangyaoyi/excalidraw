@@ -2,7 +2,6 @@ import {
   checkIcon,
   CloseIcon,
   file,
-  LibraryIcon,
   LoadIcon,
   MoonIcon,
   PlusIcon,
@@ -15,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Theme } from "@excalidraw/element/types";
 
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import { getWorkspaceAccent } from "./WorkspacePreview";
 import { WORKSPACE_STYLES, WorkspaceStyleSwatches } from "./WorkspaceStyles";
 
@@ -139,7 +139,7 @@ export const WorkspacePalette = ({
         group: "workspaces",
         label: space.name,
         meta: space.id === activeWs ? t("workspace.title") : undefined,
-        icon: LibraryIcon,
+        icon: WorkspaceIcon,
         accentColor: theme === "dark" ? accent.colorDark : accent.color,
         onSelect: () => onOpenWorkspace(space.id),
       });
@@ -185,7 +185,7 @@ export const WorkspacePalette = ({
         id: "act:home",
         group: "actions",
         label: t("workspace.allWorkspaces"),
-        icon: LibraryIcon,
+        icon: WorkspaceIcon,
         onSelect: onGoHome,
       });
     }

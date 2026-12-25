@@ -28,6 +28,7 @@ import {
 import { WorkspaceSave } from "../../data/workspace/save";
 
 import { WorkspaceActionsMenu } from "./WorkspaceControls";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 import type { WorkspaceClient } from "../../data/workspace/client";
 import type { SaveStatus } from "../../data/workspace/save";
@@ -384,7 +385,7 @@ export const WorkspaceEditor = ({
           }}
         >
           <MainMenu>
-            <MainMenu.Item onSelect={onOpenFiles}>
+            <MainMenu.Item icon={WorkspaceIcon} onSelect={onOpenFiles}>
               {t("workspace.title")}
             </MainMenu.Item>
             <MainMenu.DefaultItems.Export />

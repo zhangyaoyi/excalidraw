@@ -9,7 +9,6 @@ import {
   downloadIcon,
   file,
   gridIcon,
-  LibraryIcon,
   LinkIcon,
   LoadIcon,
   MoonIcon,
@@ -44,6 +43,7 @@ import {
 
 import { downloadScene, WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspaceBackupStatus } from "./WorkspaceBackupStatus";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import {
   formatDocCount,
   formatRelativeTime,
@@ -1051,7 +1051,7 @@ export const WorkspaceView = ({
             onClick={() => void navigate(workspaceHash())}
           >
             <span className="workspace-brand-mark" aria-hidden="true">
-              {LibraryIcon}
+              {WorkspaceIcon}
             </span>
             <span className="workspace-home-link-label">
               {t("workspace.title")}
@@ -1843,7 +1843,7 @@ export const WorkspaceView = ({
                 </ul>
               ) : (
                 <div className="workspace-home-empty">
-                  <span className="workspace-empty-icon">{LibraryIcon}</span>
+                  <span className="workspace-empty-icon">{WorkspaceIcon}</span>
                   <p>{t("workspace.emptyHome")}</p>
                   {canManage && (
                     <button
