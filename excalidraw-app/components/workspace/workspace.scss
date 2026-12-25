@@ -3604,3 +3604,12 @@
     }
   }
 }
+
+.workspace-backup-status {
+  color: var(--workspace-muted);
+  font-size: 0.75rem;
+}
+
+.workspace-files > .workspace-backup-status {
+  padding: 0.5rem 0.75rem;
+}

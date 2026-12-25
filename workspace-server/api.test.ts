@@ -15,10 +15,17 @@ test("workspace API persists documents and serializes conflicting changes", asyn
   await store.initialize(true);
   const origin = "http://localhost:3001";
   const hosts = new Set<string>();
+  let changes = 0;
   const server = createApp(store, {
     hosts,
     origins: new Set([origin]),
     token: "test",
+    onWrite: () => {
+      changes++;
+      if (changes === 1) {
+        throw new Error("Backup callback failed");
+      }
+    },
   }).listen(0, "127.0.0.1");
   t.after(async () => {
     await new Promise<void>((done) => server.close(() => done()));
@@ -78,6 +85,17 @@ test("workspace API persists documents and serializes conflicting changes", asyn
 
   const workspace = await request("/workspaces", "POST", { name: "Team" });
   assert.equal(workspace.status, 201);
+  assert.equal(changes, 1);
+  assert.equal(
+    (await request("/backup", "GET", undefined, { Authorization: "" })).status,
+    401,
+  );
+  assert.deepEqual(await (await request("/backup")).json(), {
+    enabled: false,
+    state: "idle",
+    lastPushAt: null,
+    lastError: null,
+  });
   const ws = await workspace.json();
   const wsPath = `/workspaces/${ws.id}`;
   const created = await request(`${wsPath}/docs`, "POST", { name: "Drawing" });
@@ -98,6 +116,7 @@ test("workspace API persists documents and serializes conflicting changes", asyn
     [200, 409],
   );
   const saved = await (await request(docPath)).json();
+  assert.equal(changes, 3);
   const scenePath = join(
     root,
     "workspaces",

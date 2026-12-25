@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { join, resolve, sep } from "node:path";
 
 import { createApp } from "./api.ts";
+import { WorkspaceBackup } from "./backup.ts";
 import { WorkspaceStore } from "./store.ts";
 
 const dataDir = resolve(process.env.DATA_DIR ?? "./data");
@@ -73,6 +74,22 @@ async function main() {
       await lock.close();
       return;
     }
+    const remote = process.env.WORKSPACE_GIT_URL;
+    const gitToken = process.env.WORKSPACE_GIT_TOKEN;
+    const backup =
+      remote && gitToken
+        ? new WorkspaceBackup(
+            store,
+            {
+              directory:
+                process.env.WORKSPACE_GIT_DIR || resolve(dataDir, "..", "git"),
+              remote,
+              token: gitToken,
+              user: process.env.WORKSPACE_GIT_USER || "workspace",
+            },
+            (code) => console.error("Workspace backup failed.", code),
+          )
+        : undefined;
     const app = createApp(store, {
       hosts: settings(process.env.WORKSPACE_HOSTS, [
         `localhost:${port}`,
@@ -88,6 +105,8 @@ async function main() {
       ]),
       token,
       staticDir,
+      backup,
+      onWrite: backup ? () => backup.markDirty() : undefined,
     });
 
     const purge = () =>
@@ -97,20 +116,27 @@ async function main() {
           console.error("Workspace trash cleanup failed.");
         });
     await purge();
-    const server = app.listen(port, bind, () =>
-      process.stdout.write(`Workspace listening on ${bind}:${port}\n`),
-    );
+    const server = app.listen(port, bind, () => {
+      process.stdout.write(`Workspace listening on ${bind}:${port}\n`);
+      void backup?.syncNow();
+    });
     server.on("error", (error: NodeJS.ErrnoException) => {
       console.error("Workspace listen failed", error.code);
       process.exitCode = 1;
     });
     const timer = setInterval(purge, 24 * 60 * 60 * 1000);
     timer.unref();
+    let stopping = false;
     const stop = () => {
+      if (stopping) {
+        return;
+      }
+      stopping = true;
       clearInterval(timer);
-      server.close(() => {
-        void store.run(() => lock.close());
-      });
+      const closed = new Promise<void>((done) => server.close(() => done()));
+      void Promise.all([closed, backup?.stop()]).then(() =>
+        store.run(() => lock.close()),
+      );
     };
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);

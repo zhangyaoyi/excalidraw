@@ -10,3 +10,6 @@ examples/**/public
 dev-dist
 coverage
 worktree-*/
+/data/
+/git/
+/gitea/

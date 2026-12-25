@@ -49,3 +49,34 @@ VITE_APP_WORKSPACE_ENABLED=true pnpm --dir excalidraw-app exec vite
 停止工作区服务后备份整个数据目录，包含 `store.json`、`workspaces/` 及回收站。单独复制 `scene.excalidraw` 可导入场景和图片。恢复时先将完整备份放入新目录，核对文件和权限，再替换挂载并启动。启动发现数据目录或初始化标识不可用会报错。
 
 回收站保留 30 天。出现冲突时，可将浏览器里的修改下载或另存副本。尚未同步的草稿留在创建它的浏览器内。
+
+### Git 备份与历史
+
+Gitea 保存工作区文档的 Git 快照。工作区启动时检查一次，保存后约 60 秒合批推送。侧栏和首页会显示备份状态。Gitea 断开时仍可正常保存，服务会保留已生成的本地提交并重试。
+
+首次部署时，创建两个独立的目录。让 `./git` 的所有者与工作区容器的 UID/GID 一致。普通版 Gitea 将配置、SQLite 数据库和仓库一起保存在 `./gitea`。
+
+```sh
+install -d -m 700 ./git ./gitea
+docker compose -f docker-compose.yml -f docker-compose.backup.yml up -d gitea
+```
+
+打开 <http://127.0.0.1:3008>，在安装向导里选择 SQLite3 并创建管理员。为备份创建专用账号，例如 `workspace`，并在该账号下创建私有的空仓库 `excalidraw`，分支使用 `main`。在账号的设置 → 应用中创建仅用于该仓库且有读写权限的令牌。用权限为 `0600` 的 `.env` 保存配置并填入自己的令牌。
+
+```dotenv
+WORKSPACE_GIT_URL=http://gitea:3000/workspace/excalidraw.git
+WORKSPACE_GIT_USER=workspace
+WORKSPACE_GIT_TOKEN=
+```
+
+全新的工作区数据目录要先按上面的 Docker 小节初始化。随后启用备份部署。
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.backup.yml up -d --build --wait
+```
+
+网页端口可用 `GITEA_PORT` 修改。直接运行工作区服务时也可设置上述三个变量，另用 `WORKSPACE_GIT_DIR` 指定一个位于源数据之外、仅用于本备份的空目录。
+
+在 Gitea 中打开文档并进入历史页，选择旧提交后下载原始 `.excalidraw`，再通过工作区的「导入场景」创建新文档。Gitea 28.5 的按路径历史未跟随改名。查找改名或移动前的版本时，从仓库提交列表打开改名前的提交，按旧路径下载。分支分叉时，自动备份保留双方提交，最新快照仍使用工作区内容。
+
+`./git` 保存本地镜像和待推送提交。`./gitea` 保存已推送历史。需要重建镜像时，先停工作区，把旧镜像目录移到其他位置，建立一个新的空目录后启动工作区。未推送过的提交只能从旧镜像取得。工作区的完整数据恢复仍使用上文介绍的宿主机数据目录备份。

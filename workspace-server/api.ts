@@ -2,9 +2,11 @@ import { timingSafeEqual } from "node:crypto";
 
 import express from "express";
 
+import { disabledBackup } from "./backup.ts";
 import { StoreError } from "./store.ts";
 
 import type { Request, Response, NextFunction } from "express";
+import type { BackupState } from "./backup.ts";
 import type { WorkspaceStore } from "./store.ts";
 
 export function createApp(
@@ -14,6 +16,8 @@ export function createApp(
     origins: ReadonlySet<string>;
     token?: string;
     staticDir?: string;
+    onWrite?: () => void;
+    backup?: { snapshot(): BackupState };
   },
 ) {
   const app = express();
@@ -86,6 +90,9 @@ export function createApp(
     next();
   });
   api.use(express.json({ limit: "50mb", inflate: false }));
+  api.get("/backup", (_req, res) => {
+    res.json(options.backup?.snapshot() ?? disabledBackup);
+  });
 
   type Params = { ws: string; doc: string; folder: string; trashId: string };
   function route(
@@ -94,7 +101,17 @@ export function createApp(
     action: (req: Request<Params>) => Promise<unknown>,
   ) {
     api[method](path, async (req: Request<Params>, res: Response) => {
-      const result = await store.run(() => action(req));
+      const result = await store.run(async () => {
+        const value = await action(req);
+        if (method !== "get") {
+          try {
+            options.onWrite?.();
+          } catch {
+            console.error("Workspace backup scheduling failed.");
+          }
+        }
+        return value;
+      });
       if (method === "delete") {
         res.sendStatus(204);
       } else {

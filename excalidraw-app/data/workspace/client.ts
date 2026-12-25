@@ -53,6 +53,12 @@ export type DocumentData = {
   revision: string;
   scene: ExportedDataState;
 };
+export type BackupStatus = {
+  enabled: boolean;
+  state: "idle" | "pending" | "syncing" | "error";
+  lastPushAt: string | null;
+  lastError: string | null;
+};
 export type TrashEntry = {
   id: string;
   name: string;
@@ -84,6 +90,34 @@ export class WorkspaceClient {
     readonly storeId: string,
     private readonly token: string,
   ) {}
+
+  async backupStatus(signal?: AbortSignal): Promise<BackupStatus> {
+    const data = await this.request<Partial<BackupStatus> | null>(
+      "/backup",
+      "GET",
+      undefined,
+      signal,
+    );
+    if (
+      typeof data?.enabled !== "boolean" ||
+      (data.state !== "idle" &&
+        data.state !== "pending" &&
+        data.state !== "syncing" &&
+        data.state !== "error") ||
+      (data.lastPushAt !== null &&
+        (typeof data.lastPushAt !== "string" ||
+          !Number.isFinite(Date.parse(data.lastPushAt)))) ||
+      (data.lastError !== null && typeof data.lastError !== "string")
+    ) {
+      throw new Error("Workspace service unavailable.");
+    }
+    return {
+      enabled: data.enabled,
+      state: data.state,
+      lastPushAt: data.lastPushAt,
+      lastError: data.lastError,
+    };
+  }
 
   async request<T>(
     path: string,

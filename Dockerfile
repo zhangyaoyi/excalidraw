@@ -36,7 +36,11 @@ RUN pnpm exec esbuild workspace-server/server.ts --bundle --platform=node \
     --target=node24 --outfile=/opt/node_app/workspace-server/server.cjs
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS workspace
-RUN command -v flock
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && command -v flock \
+    && command -v git
 WORKDIR /opt/excalidraw
 COPY --from=workspace-build /opt/node_app/workspace-server/server.cjs ./
 COPY --from=workspace-build /opt/node_app/excalidraw-app/build ./public

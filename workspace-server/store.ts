@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { constants } from "node:fs";
 import {
   lstat,
   mkdir,
@@ -458,6 +459,42 @@ export class WorkspaceStore {
         docCount: (await activeIds(await this.documents(id))).length,
       })),
     );
+  }
+
+  async backupWorkspaces() {
+    const ids = await activeIds(join(this.root, "workspaces"));
+    return Promise.all(
+      ids.map(async (id) => metadata(await this.workspace(id), id)),
+    );
+  }
+
+  async backupLayout(ws: string) {
+    const docs = await this.documents(ws);
+    const ids = await activeIds(docs);
+    return {
+      folders: await this.listFolders(ws),
+      documents: await Promise.all(
+        ids.map(async (id) => metadata(await this.document(ws, id), id)),
+      ),
+    };
+  }
+
+  async backupScene(ws: string, doc: string) {
+    const path = join(await this.document(ws, doc), "scene.excalidraw");
+    const file = await open(
+      path,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+    try {
+      if (!(await file.stat()).isFile()) {
+        throw new Error("Invalid scene file.");
+      }
+      const bytes = await file.readFile();
+      checkScene(JSON.parse(bytes.toString()));
+      return bytes;
+    } finally {
+      await file.close();
+    }
   }
 
   async createWorkspace(name: unknown) {

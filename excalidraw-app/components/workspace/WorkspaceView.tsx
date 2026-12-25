@@ -43,6 +43,7 @@ import {
 } from "../../data/workspace/drafts";
 
 import { downloadScene, WorkspaceEditor } from "./WorkspaceEditor";
+import { WorkspaceBackupStatus } from "./WorkspaceBackupStatus";
 import {
   formatDocCount,
   formatRelativeTime,
@@ -71,6 +72,7 @@ import type { DialogRequest } from "./WorkspaceControls";
 import type { WorkspaceStyleId } from "./WorkspaceStyles";
 
 import type {
+  BackupStatus,
   DocumentData,
   TrashEntry,
   Workspace,
@@ -158,6 +160,44 @@ export const WorkspaceView = ({
       storeId ? new WorkspaceClient(ownerWindow, storeId, token) : undefined,
     [ownerWindow, storeId, token],
   );
+  const [backup, setBackup] = useState<{
+    client: WorkspaceClient;
+    status: BackupStatus;
+  }>();
+  useEffect(() => {
+    if (!client) {
+      return;
+    }
+    const controller = new owner.AbortController();
+    const document = owner.document;
+    let polling = false;
+    const poll = async () => {
+      if (document.visibilityState !== "visible" || polling) {
+        return;
+      }
+      polling = true;
+      try {
+        const status = await client.backupStatus(controller.signal);
+        if (!controller.signal.aborted) {
+          setBackup({ client, status });
+        }
+      } catch {
+        // Keep the last reported state while the server is unavailable.
+      } finally {
+        polling = false;
+      }
+    };
+    const refreshStatus = () => void poll();
+    refreshStatus();
+    const timer = owner.setInterval(refreshStatus, 30_000);
+    document.addEventListener("visibilitychange", refreshStatus);
+    return () => {
+      owner.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshStatus);
+      controller.abort();
+    };
+  }, [client, owner]);
+  const backupStatus = backup?.client === client ? backup?.status : undefined;
 
   const [theme, setThemeState] = useState<Theme>(() => {
     try {
@@ -1477,6 +1517,7 @@ export const WorkspaceView = ({
                   </p>
                 )}
             </div>
+            <WorkspaceBackupStatus status={backupStatus} />
           </aside>
         )}
         <main
@@ -1704,6 +1745,7 @@ export const WorkspaceView = ({
                     <span className="workspace-stat-chip">
                       {formatDocCount(totalDocs)}
                     </span>
+                    <WorkspaceBackupStatus status={backupStatus} />
                   </div>
                 </div>
                 <div className="workspace-home-hero-actions">

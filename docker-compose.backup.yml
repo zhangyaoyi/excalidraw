@@ -1,0 +1,30 @@
+services:
+  excalidraw:
+    environment:
+      WORKSPACE_GIT_DIR: /git
+      WORKSPACE_GIT_URL: ${WORKSPACE_GIT_URL:-}
+      WORKSPACE_GIT_USER: ${WORKSPACE_GIT_USER:-workspace}
+      WORKSPACE_GIT_TOKEN: ${WORKSPACE_GIT_TOKEN:-}
+    volumes:
+      - type: bind
+        source: ./git
+        target: /git
+        bind:
+          create_host_path: false
+
+  gitea:
+    image: docker.gitea.com/gitea:28.5.0@sha256:619803f3608fee9d3689e7747343f09ca341230a0c32122740802609b097fa3d
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GITEA_PORT:-3008}:3000"
+    environment:
+      GITEA__server__ROOT_URL: http://127.0.0.1:${GITEA_PORT:-3008}/
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__repository__DEFAULT_BRANCH: main
+    volumes:
+      - type: bind
+        source: ./gitea
+        target: /data
+        bind:
+          create_host_path: false
