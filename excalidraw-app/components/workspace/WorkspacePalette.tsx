@@ -1,4 +1,5 @@
 import {
+  checkIcon,
   CloseIcon,
   file,
   LibraryIcon,
@@ -15,8 +16,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Theme } from "@excalidraw/element/types";
 
 import { getWorkspaceAccent } from "./WorkspacePreview";
+import { WORKSPACE_STYLES, WorkspaceStyleSwatches } from "./WorkspaceStyles";
 
 import type { WorkspaceAccent } from "./WorkspacePreview";
+import type { WorkspaceStyleId } from "./WorkspaceStyles";
 
 import type {
   Workspace,
@@ -26,7 +29,7 @@ import type {
 
 export type PaletteItem = {
   id: string;
-  group: "documents" | "folders" | "workspaces" | "actions";
+  group: "documents" | "folders" | "workspaces" | "actions" | "styles";
   label: string;
   meta?: string;
   icon: React.ReactNode;
@@ -39,6 +42,8 @@ type Props = {
   onClose: () => void;
   theme: Theme;
   onToggleTheme: () => void;
+  stylePreset: WorkspaceStyleId;
+  onSelectStyle: (style: WorkspaceStyleId) => void;
   workspaces: Workspace[];
   accentMap?: Map<string, WorkspaceAccent>;
   activeWs?: string;
@@ -62,6 +67,8 @@ export const WorkspacePalette = ({
   onClose,
   theme,
   onToggleTheme,
+  stylePreset,
+  onSelectStyle,
   workspaces,
   accentMap,
   activeWs,
@@ -198,6 +205,21 @@ export const WorkspacePalette = ({
       icon: theme === "dark" ? SunIcon : MoonIcon,
       onSelect: onToggleTheme,
     });
+    for (const preset of WORKSPACE_STYLES) {
+      const isSelected = preset.id === stylePreset;
+      list.push({
+        id: `style:${preset.id}`,
+        group: "styles",
+        label: `${preset.code} · ${t(preset.labelKey)}`,
+        meta: isSelected ? undefined : t(preset.descKey),
+        icon: isSelected ? (
+          checkIcon
+        ) : (
+          <WorkspaceStyleSwatches preset={preset} theme={theme} />
+        ),
+        onSelect: () => onSelectStyle(preset.id),
+      });
+    }
     return list;
   }, [
     accentMap,
@@ -215,7 +237,9 @@ export const WorkspacePalette = ({
     onOpenFolder,
     onOpenTrash,
     onOpenWorkspace,
+    onSelectStyle,
     onToggleTheme,
+    stylePreset,
     theme,
     workspaces,
   ]);
@@ -245,6 +269,7 @@ export const WorkspacePalette = ({
     { key: "folders", title: t("workspace.folders") },
     { key: "workspaces", title: t("workspace.title") },
     { key: "actions", title: t("workspace.quickActions") },
+    { key: "styles", title: t("workspace.style") },
   ];
 
   const selectItem = (item: PaletteItem) => {

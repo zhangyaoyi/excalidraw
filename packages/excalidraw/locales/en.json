@@ -927,6 +927,22 @@
     "workspaceCountOne": "1 workspace",
     "folderCount": "{{count}} folders",
     "folderCountOne": "1 folder",
-    "updatedAt": "Updated"
+    "updatedAt": "Updated",
+    "style": "Interface style",
+    "styleUpdated": "Style: {{name}}",
+    "styleSketch": "Sketch & Paper",
+    "styleSketchDesc": "Dot paper, ink borders & offset shadows",
+    "styleEditorial": "Warm Editorial",
+    "styleEditorialDesc": "Linen whitespace, serif titles & quiet ink",
+    "styleStudio": "Canvas Studio",
+    "styleStudioDesc": "Floating capsule islands & large previews",
+    "styleBlueprint": "Blueprint CAD",
+    "styleBlueprintDesc": "Drafting grid, crosshairs & title block",
+    "styleGlass": "Liquid Glass",
+    "styleGlassDesc": "Frosted surfaces, soft aurora & depth",
+    "styleTerminal": "Terminal TUI",
+    "styleTerminalDesc": "Monospace paths & status-bar chrome",
+    "styleBento": "Bento Board",
+    "styleBentoDesc": "Warm sand board & featured Bento tiles"
   }
 }

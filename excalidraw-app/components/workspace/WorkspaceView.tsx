@@ -58,8 +58,16 @@ import {
   workspaceAccentStyle,
   WorkspaceDocThumbnail,
 } from "./WorkspacePreview";
+import {
+  DEFAULT_WORKSPACE_STYLE,
+  getWorkspaceStylePreset,
+  isWorkspaceStyleId,
+  WORKSPACE_STYLE_KEY,
+  WorkspaceStyleSwitcher,
+} from "./WorkspaceStyles";
 
 import type { DialogRequest } from "./WorkspaceControls";
+import type { WorkspaceStyleId } from "./WorkspaceStyles";
 
 import type {
   DocumentData,
@@ -206,10 +214,41 @@ export const WorkspaceView = ({
     }
   };
 
+  const [stylePreset, setStylePresetState] = useState<WorkspaceStyleId>(() => {
+    try {
+      const saved = ownerWindow.localStorage.getItem(WORKSPACE_STYLE_KEY);
+      return isWorkspaceStyleId(saved) ? saved : DEFAULT_WORKSPACE_STYLE;
+    } catch {
+      return DEFAULT_WORKSPACE_STYLE;
+    }
+  });
+  const setStylePreset = useCallback(
+    (next: WorkspaceStyleId, announce = false) => {
+      setStylePresetState(next);
+      try {
+        ownerWindow.localStorage.setItem(WORKSPACE_STYLE_KEY, next);
+      } catch {
+        // Ignore storage errors.
+      }
+      if (announce) {
+        const preset = getWorkspaceStylePreset(next);
+        showToast(t("workspace.styleUpdated", { name: t(preset.labelKey) }));
+      }
+    },
+    // showToast uses only refs and state setters; keep callback stable across renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ownerWindow],
+  );
+
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === THEME_STORAGE_KEY) {
         setThemeState(event.newValue === "dark" ? "dark" : "light");
+      } else if (
+        event.key === WORKSPACE_STYLE_KEY &&
+        isWorkspaceStyleId(event.newValue)
+      ) {
+        setStylePresetState(event.newValue);
       }
     };
     ownerWindow.addEventListener("storage", onStorage);
@@ -894,6 +933,7 @@ export const WorkspaceView = ({
     <div
       className="workspace-view"
       data-theme={theme}
+      data-ws-style={stylePreset}
       style={
         activeAccent ? workspaceAccentStyle(activeAccent, theme) : undefined
       }
@@ -905,6 +945,8 @@ export const WorkspaceView = ({
         onClose={() => setPaletteOpen(false)}
         theme={theme}
         onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+        stylePreset={stylePreset}
+        onSelectStyle={(next) => setStylePreset(next, true)}
         workspaces={workspaces}
         accentMap={accentMap}
         activeWs={ws}
@@ -1047,6 +1089,11 @@ export const WorkspaceView = ({
               {t("workspace.changeToken")}
             </button>
           )}
+          <WorkspaceStyleSwitcher
+            styleId={stylePreset}
+            theme={theme}
+            onSelect={(next) => setStylePreset(next, true)}
+          />
           <button
             className="workspace-icon-button"
             aria-label={
@@ -1856,19 +1903,7 @@ export const WorkspaceView = ({
                             <div className="workspace-doc-card-footer">
                               <strong>{item.name}</strong>
                               <div className="workspace-doc-card-sub">
-                                <span
-                                  className="workspace-ws-badge"
-                                  style={{
-                                    color:
-                                      theme === "dark"
-                                        ? itemAccent.colorDark
-                                        : itemAccent.color,
-                                    background:
-                                      theme === "dark"
-                                        ? itemAccent.softDark
-                                        : itemAccent.soft,
-                                  }}
-                                >
+                                <span className="workspace-ws-badge">
                                   {item.wsName}
                                 </span>
                                 <small>

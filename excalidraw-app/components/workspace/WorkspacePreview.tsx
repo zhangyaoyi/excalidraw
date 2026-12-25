@@ -134,6 +134,8 @@ export function workspaceAccentStyle(
     "--ws-accent-soft": theme === "dark" ? accent.softDark : accent.soft,
     "--ws-accent-gradient":
       theme === "dark" ? accent.gradientDark : accent.gradient,
+    "--ws-badge-fg": theme === "dark" ? accent.colorDark : accent.color,
+    "--ws-badge-bg": theme === "dark" ? accent.softDark : accent.soft,
   } as React.CSSProperties;
 }
 
