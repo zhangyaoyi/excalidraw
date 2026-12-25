@@ -1,9 +1,12 @@
 import {
   CloseIcon,
   DotsHorizontalIcon,
+  TrashIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { t } from "@excalidraw/excalidraw/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import type { TrashEntry } from "../../data/workspace/client";
 
 export const WorkspaceActionsMenu = ({
   label,
@@ -175,6 +178,104 @@ export const WorkspaceDialog = ({ request }: { request: DialogRequest }) => {
           </button>
         </footer>
       </form>
+    </dialog>
+  );
+};
+
+export const WorkspaceTrashDialog = ({
+  title,
+  scopeLabel,
+  entries,
+  busy,
+  onClose,
+  onRestore,
+}: {
+  title: string;
+  scopeLabel?: string;
+  entries: TrashEntry[];
+  busy: boolean;
+  onClose: () => void;
+  onRestore: (entry: TrashEntry) => void;
+}) => {
+  const element = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = element.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, []);
+  const close = () => {
+    element.current?.close();
+    onClose();
+  };
+  return (
+    <dialog
+      className="workspace-dialog workspace-trash-dialog"
+      ref={element}
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      onClick={(event) => {
+        if (event.target === element.current) {
+          close();
+        }
+      }}
+    >
+      <div className="workspace-dialog-header">
+        <div className="workspace-trash-dialog-title">
+          <span className="workspace-trash-dialog-icon" aria-hidden="true">
+            {TrashIcon}
+          </span>
+          <h2>{title}</h2>
+          {scopeLabel && (
+            <span className="workspace-ws-badge">{scopeLabel}</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="workspace-icon-button workspace-dialog-close"
+          aria-label={t("buttons.close")}
+          title={t("buttons.close")}
+          onClick={close}
+        >
+          {CloseIcon}
+        </button>
+      </div>
+      <div className="workspace-trash-dialog-body">
+        {entries.length ? (
+          <ul className="workspace-trash-list">
+            {entries.map((entry) => (
+              <li key={entry.trashId}>
+                <div className="workspace-trash-entry-info">
+                  <strong>{entry.name}</strong>
+                  <small>
+                    {t("workspace.expires", {
+                      date: new Date(entry.expiresAt).toLocaleDateString(),
+                    })}
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  className="workspace-btn-subtle"
+                  disabled={busy || entry.expiresAt <= Date.now()}
+                  onClick={() => onRestore(entry)}
+                >
+                  {t("workspace.restore")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="workspace-trash-empty">
+            <span className="workspace-trash-empty-icon" aria-hidden="true">
+              {TrashIcon}
+            </span>
+            <p>{t("workspace.emptyTrash")}</p>
+          </div>
+        )}
+      </div>
     </dialog>
   );
 };

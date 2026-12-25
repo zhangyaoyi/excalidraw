@@ -49,6 +49,7 @@ import {
   WorkspaceActionsMenu,
   WorkspaceDialog,
   WorkspaceToast,
+  WorkspaceTrashDialog,
 } from "./WorkspaceControls";
 import { WorkspacePalette } from "./WorkspacePalette";
 import {
@@ -939,6 +940,25 @@ export const WorkspaceView = ({
       }
     >
       {dialog && <WorkspaceDialog request={dialog} />}
+      {trash && (
+        <WorkspaceTrashDialog
+          title={ws ? t("workspace.trash") : t("workspace.workspaceTrash")}
+          scopeLabel={ws ? activeWorkspace?.name : undefined}
+          entries={trash}
+          busy={busy}
+          onClose={() => setTrash(null)}
+          onRestore={(entry) =>
+            void run(async () => {
+              const target = ws
+                ? `${workspacePath(ws)}/trash/${entry.trashId}/restore`
+                : `/trash/${entry.trashId}/restore`;
+              await client?.request(target, "POST", {});
+              await showTrash();
+              bumpLists();
+            })
+          }
+        />
+      )}
       {toast && <WorkspaceToast message={toast} />}
       <WorkspacePalette
         open={paletteOpen}
@@ -1087,6 +1107,21 @@ export const WorkspaceView = ({
               onClick={() => setUnauthorized(true)}
             >
               {t("workspace.changeToken")}
+            </button>
+          )}
+          {canManage && (
+            <button
+              className={`workspace-icon-button${trash ? " is-active" : ""}`}
+              aria-label={
+                ws ? t("workspace.trash") : t("workspace.workspaceTrash")
+              }
+              title={ws ? t("workspace.trash") : t("workspace.workspaceTrash")}
+              aria-haspopup="dialog"
+              aria-expanded={!!trash}
+              disabled={busy}
+              onClick={() => (trash ? setTrash(null) : void run(showTrash))}
+            >
+              {TrashIcon}
             </button>
           )}
           <WorkspaceStyleSwitcher
@@ -1240,271 +1275,198 @@ export const WorkspaceView = ({
                   />
                 </div>
               )}
-              {!trash && (
-                <>
-                  <label className="workspace-search">
-                    {searchIcon}
-                    <input
-                      type="search"
-                      aria-label={t("workspace.search")}
-                      placeholder={t("workspace.search")}
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                    {search && (
-                      <button
-                        type="button"
-                        className="workspace-search-clear"
-                        aria-label={t("buttons.clear")}
-                        title={t("buttons.clear")}
-                        onClick={() => setSearch("")}
-                      >
-                        {CloseIcon}
-                      </button>
-                    )}
-                  </label>
-                  <nav
-                    aria-label={t("workspace.rootFolder")}
-                    className="workspace-folder-crumbs"
+              <label className="workspace-search">
+                {searchIcon}
+                <input
+                  type="search"
+                  aria-label={t("workspace.search")}
+                  placeholder={t("workspace.search")}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    className="workspace-search-clear"
+                    aria-label={t("buttons.clear")}
+                    title={t("buttons.clear")}
+                    onClick={() => setSearch("")}
                   >
+                    {CloseIcon}
+                  </button>
+                )}
+              </label>
+              <nav
+                aria-label={t("workspace.rootFolder")}
+                className="workspace-folder-crumbs"
+              >
+                <button
+                  className={breadcrumbs.length === 0 ? "is-current" : ""}
+                  onClick={() => openFolder(null)}
+                >
+                  {t("workspace.rootFolder")}
+                </button>
+                {breadcrumbs.map((folder, index) => (
+                  <span key={folder.id}>
+                    {chevronRight}
                     <button
-                      className={breadcrumbs.length === 0 ? "is-current" : ""}
-                      onClick={() => openFolder(null)}
+                      className={
+                        index === breadcrumbs.length - 1 ? "is-current" : ""
+                      }
+                      title={folder.name}
+                      onClick={() => openFolder(folder.id)}
                     >
-                      {t("workspace.rootFolder")}
+                      {folder.name}
                     </button>
-                    {breadcrumbs.map((folder, index) => (
-                      <span key={folder.id}>
-                        {chevronRight}
+                  </span>
+                ))}
+              </nav>
+            </div>
+            <div className="workspace-sidebar-scroll">
+              {!normalizedSearch && children.length > 0 && (
+                <div className="workspace-sidebar-group">
+                  <div className="workspace-sidebar-section-label">
+                    <span>{t("workspace.folders")}</span>
+                    <span className="workspace-count-pill">
+                      {children.length}
+                    </span>
+                  </div>
+                  <ul className="workspace-document-list">
+                    {children.map((folder) => (
+                      <li className="workspace-document-row" key={folder.id}>
                         <button
-                          className={
-                            index === breadcrumbs.length - 1 ? "is-current" : ""
-                          }
+                          className="workspace-document-link"
                           title={folder.name}
                           onClick={() => openFolder(folder.id)}
                         >
-                          {folder.name}
+                          <span
+                            className="workspace-folder-icon"
+                            aria-hidden="true"
+                          />
+                          <span>{folder.name}</span>
+                          <span className="workspace-row-chevron">
+                            {chevronRight}
+                          </span>
                         </button>
-                      </span>
-                    ))}
-                  </nav>
-                </>
-              )}
-            </div>
-            <div className="workspace-sidebar-scroll">
-              {trash ? (
-                <div className="workspace-trash-panel">
-                  <div className="workspace-trash-heading">
-                    <h2>{t("workspace.trash")}</h2>
-                    <button
-                      className="workspace-icon-button"
-                      aria-label={t("buttons.close")}
-                      onClick={() => setTrash(null)}
-                    >
-                      {CloseIcon}
-                    </button>
-                  </div>
-                  {trash.length ? (
-                    <ul>
-                      {trash.map((entry) => (
-                        <li key={entry.trashId}>
-                          <div className="workspace-trash-entry-info">
-                            <strong>{entry.name}</strong>
-                            <small>
-                              {t("workspace.expires", {
-                                date: new Date(
-                                  entry.expiresAt,
-                                ).toLocaleDateString(),
-                              })}
-                            </small>
-                          </div>
-                          <button
-                            className="workspace-btn-subtle"
-                            disabled={busy || entry.expiresAt <= Date.now()}
-                            onClick={() =>
-                              void run(async () => {
-                                await client?.request(
-                                  `${workspacePath(ws)}/trash/${
-                                    entry.trashId
-                                  }/restore`,
-                                  "POST",
-                                  {},
-                                );
-                                await showTrash();
-                                bumpLists();
-                              })
-                            }
-                          >
-                            {t("workspace.restore")}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="workspace-list-empty">
-                      {t("workspace.emptyTrash")}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {!normalizedSearch && children.length > 0 && (
-                    <div className="workspace-sidebar-group">
-                      <div className="workspace-sidebar-section-label">
-                        <span>{t("workspace.folders")}</span>
-                        <span className="workspace-count-pill">
-                          {children.length}
-                        </span>
-                      </div>
-                      <ul className="workspace-document-list">
-                        {children.map((folder) => (
-                          <li
-                            className="workspace-document-row"
-                            key={folder.id}
+                        {canManage && (
+                          <WorkspaceActionsMenu
+                            label={t("workspace.itemActions", {
+                              name: folder.name,
+                            })}
                           >
                             <button
-                              className="workspace-document-link"
-                              title={folder.name}
-                              onClick={() => openFolder(folder.id)}
+                              disabled={busy}
+                              onClick={() =>
+                                void rename(folder, folderPath(ws, folder.id))
+                              }
+                            >
+                              {pencilIcon}
+                              <span>{t("workspace.rename")}</span>
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={() => void move(folder, true)}
                             >
                               <span
                                 className="workspace-folder-icon"
                                 aria-hidden="true"
                               />
-                              <span>{folder.name}</span>
-                              <span className="workspace-row-chevron">
-                                {chevronRight}
-                              </span>
+                              <span>{t("workspace.move")}</span>
                             </button>
-                            {canManage && (
-                              <WorkspaceActionsMenu
-                                label={t("workspace.itemActions", {
-                                  name: folder.name,
-                                })}
-                              >
-                                <button
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void rename(
-                                      folder,
-                                      folderPath(ws, folder.id),
-                                    )
-                                  }
-                                >
-                                  {pencilIcon}
-                                  <span>{t("workspace.rename")}</span>
-                                </button>
-                                <button
-                                  disabled={busy}
-                                  onClick={() => void move(folder, true)}
-                                >
-                                  <span
-                                    className="workspace-folder-icon"
-                                    aria-hidden="true"
-                                  />
-                                  <span>{t("workspace.move")}</span>
-                                </button>
-                                <button
-                                  className="workspace-danger"
-                                  disabled={busy || !isFolderEmpty(folder.id)}
-                                  onClick={() => void removeFolder(folder)}
-                                >
-                                  {TrashIcon}
-                                  <span>{t("workspace.removeFolder")}</span>
-                                </button>
-                              </WorkspaceActionsMenu>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
+                            <button
+                              className="workspace-danger"
+                              disabled={busy || !isFolderEmpty(folder.id)}
+                              onClick={() => void removeFolder(folder)}
+                            >
+                              {TrashIcon}
+                              <span>{t("workspace.removeFolder")}</span>
+                            </button>
+                          </WorkspaceActionsMenu>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {visibleDocs.length > 0 && (
+                <div className="workspace-sidebar-group">
+                  {!normalizedSearch && children.length > 0 && (
+                    <div className="workspace-sidebar-section-label">
+                      <span>{t("workspace.documents")}</span>
+                      <span className="workspace-count-pill">
+                        {visibleDocs.length}
+                      </span>
                     </div>
                   )}
-                  {visibleDocs.length > 0 && (
-                    <div className="workspace-sidebar-group">
-                      {!normalizedSearch && children.length > 0 && (
-                        <div className="workspace-sidebar-section-label">
-                          <span>{t("workspace.documents")}</span>
-                          <span className="workspace-count-pill">
-                            {visibleDocs.length}
+                  <ul className="workspace-document-list">
+                    {visibleDocs.map((item) => (
+                      <li
+                        className="workspace-document-row"
+                        key={item.id}
+                        data-active={item.id === doc}
+                      >
+                        <button
+                          className="workspace-document-link"
+                          title={item.name}
+                          aria-current={item.id === doc ? "page" : undefined}
+                          onClick={() => void openDocument(item.id)}
+                        >
+                          <span
+                            className="workspace-doc-icon"
+                            aria-hidden="true"
+                          >
+                            {file}
                           </span>
-                        </div>
-                      )}
-                      <ul className="workspace-document-list">
-                        {visibleDocs.map((item) => (
-                          <li
-                            className="workspace-document-row"
-                            key={item.id}
-                            data-active={item.id === doc}
+                          <span className="workspace-doc-meta">
+                            <span className="workspace-doc-name">
+                              {item.name}
+                            </span>
+                            {normalizedSearch && item.folderId && (
+                              <small>{folderPathLabel(item.folderId)}</small>
+                            )}
+                          </span>
+                        </button>
+                        {canManage && (
+                          <WorkspaceActionsMenu
+                            label={t("workspace.itemActions", {
+                              name: item.name,
+                            })}
                           >
                             <button
-                              className="workspace-document-link"
-                              title={item.name}
-                              aria-current={
-                                item.id === doc ? "page" : undefined
+                              disabled={busy}
+                              onClick={() =>
+                                void rename(item, documentPath(ws, item.id))
                               }
-                              onClick={() => void openDocument(item.id)}
+                            >
+                              {pencilIcon}
+                              <span>{t("workspace.rename")}</span>
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={() => void move(item, false)}
                             >
                               <span
-                                className="workspace-doc-icon"
+                                className="workspace-folder-icon"
                                 aria-hidden="true"
-                              >
-                                {file}
-                              </span>
-                              <span className="workspace-doc-meta">
-                                <span className="workspace-doc-name">
-                                  {item.name}
-                                </span>
-                                {normalizedSearch && item.folderId && (
-                                  <small>
-                                    {folderPathLabel(item.folderId)}
-                                  </small>
-                                )}
-                              </span>
+                              />
+                              <span>{t("workspace.move")}</span>
                             </button>
-                            {canManage && (
-                              <WorkspaceActionsMenu
-                                label={t("workspace.itemActions", {
-                                  name: item.name,
-                                })}
-                              >
-                                <button
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void rename(item, documentPath(ws, item.id))
-                                  }
-                                >
-                                  {pencilIcon}
-                                  <span>{t("workspace.rename")}</span>
-                                </button>
-                                <button
-                                  disabled={busy}
-                                  onClick={() => void move(item, false)}
-                                >
-                                  <span
-                                    className="workspace-folder-icon"
-                                    aria-hidden="true"
-                                  />
-                                  <span>{t("workspace.move")}</span>
-                                </button>
-                                <button
-                                  className="workspace-danger"
-                                  disabled={busy}
-                                  onClick={() => void remove(item)}
-                                >
-                                  {TrashIcon}
-                                  <span>{t("workspace.moveToTrash")}</span>
-                                </button>
-                              </WorkspaceActionsMenu>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </>
+                            <button
+                              className="workspace-danger"
+                              disabled={busy}
+                              onClick={() => void remove(item)}
+                            >
+                              {TrashIcon}
+                              <span>{t("workspace.moveToTrash")}</span>
+                            </button>
+                          </WorkspaceActionsMenu>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
-              {!trash &&
-                !visibleDocs.length &&
+              {!visibleDocs.length &&
                 (!children.length || normalizedSearch) && (
                   <p className="workspace-list-empty">
                     {t(
@@ -1515,19 +1477,6 @@ export const WorkspaceView = ({
                   </p>
                 )}
             </div>
-            <footer className="workspace-sidebar-footer">
-              {canManage && (
-                <button
-                  className={trash ? "is-active" : ""}
-                  aria-pressed={!!trash}
-                  disabled={busy}
-                  onClick={() => (trash ? setTrash(null) : void run(showTrash))}
-                >
-                  {TrashIcon}
-                  <span>{t("workspace.trash")}</span>
-                </button>
-              )}
-            </footer>
           </aside>
         )}
         <main
@@ -1916,66 +1865,6 @@ export const WorkspaceView = ({
                       );
                     })}
                   </ul>
-                </div>
-              )}
-
-              {canManage && (
-                <div className="workspace-home-trash-section">
-                  <button
-                    className={`workspace-home-trash${
-                      trash ? " is-active" : ""
-                    }`}
-                    aria-pressed={!!trash}
-                    onClick={() =>
-                      trash ? setTrash(null) : void run(showTrash)
-                    }
-                  >
-                    {TrashIcon}
-                    <span>{t("workspace.workspaceTrash")}</span>
-                  </button>
-                  {trash && (
-                    <div className="workspace-trash-panel workspace-trash-card">
-                      {trash.length ? (
-                        <ul>
-                          {trash.map((entry) => (
-                            <li key={entry.trashId}>
-                              <div className="workspace-trash-entry-info">
-                                <strong>{entry.name}</strong>
-                                <small>
-                                  {t("workspace.expires", {
-                                    date: new Date(
-                                      entry.expiresAt,
-                                    ).toLocaleDateString(),
-                                  })}
-                                </small>
-                              </div>
-                              <button
-                                className="workspace-btn-subtle"
-                                disabled={busy || entry.expiresAt <= Date.now()}
-                                onClick={() =>
-                                  void run(async () => {
-                                    await client?.request(
-                                      `/trash/${entry.trashId}/restore`,
-                                      "POST",
-                                      {},
-                                    );
-                                    await showTrash();
-                                    bumpLists();
-                                  })
-                                }
-                              >
-                                {t("workspace.restore")}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="workspace-list-empty">
-                          {t("workspace.emptyTrash")}
-                        </p>
-                      )}
-                    </div>
-                  )}
                 </div>
               )}
             </section>
