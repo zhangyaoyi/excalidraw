@@ -31,3 +31,26 @@ test("only shows the Gitea link when backups are enabled and an address is confi
   );
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
+
+test("exposes error details in the tooltip and supports compact mode", () => {
+  const { container } = render(
+    <WorkspaceBackupStatus
+      compact
+      status={{
+        ...status,
+        state: "error",
+        lastError: "push rejected",
+        webUrl,
+      }}
+    />,
+  );
+
+  const root = container.querySelector(".workspace-backup-status");
+  expect(root).toHaveClass("is-compact");
+  expect(root).toHaveAttribute("data-state", "error");
+  expect(root).toHaveAttribute("title", "Backup failed: push rejected");
+  expect(screen.getByRole("link", { name: "Open Gitea" })).toHaveAttribute(
+    "href",
+    webUrl,
+  );
+});

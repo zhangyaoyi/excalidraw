@@ -28,9 +28,13 @@ import {
 import { WorkspaceSave } from "../../data/workspace/save";
 
 import { WorkspaceActionsMenu } from "./WorkspaceControls";
+import { WorkspaceBackupStatus } from "./WorkspaceBackupStatus";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
-import type { WorkspaceClient } from "../../data/workspace/client";
+import type {
+  BackupStatus,
+  WorkspaceClient,
+} from "../../data/workspace/client";
 import type { SaveStatus } from "../../data/workspace/save";
 
 export function downloadScene(
@@ -61,6 +65,7 @@ type Props = {
   onThemeChange: (theme: Theme) => void;
   headerTitleSlot: HTMLElement | null;
   headerStatusSlot: HTMLElement | null;
+  backupStatus?: BackupStatus;
   initialData: ImportedDataState;
   recoveredDraft?: { key: string; sequence: number };
   guard: React.MutableRefObject<(() => Promise<boolean>) | null>;
@@ -83,6 +88,7 @@ export const WorkspaceEditor = ({
   onThemeChange,
   headerTitleSlot,
   headerStatusSlot,
+  backupStatus,
   initialData,
   recoveredDraft,
   guard,
@@ -243,21 +249,35 @@ export const WorkspaceEditor = ({
 
   const statusNode = (
     <div className="workspace-status-group">
-      <span
-        className="workspace-save-state"
-        role="status"
-        data-status={status}
-        title={message || t(`workspace.${status}`)}
+      <div
+        className={`workspace-sync-capsule${
+          backupStatus?.enabled ? " has-backup" : ""
+        }`}
       >
-        {status === "saved" ? (
-          checkIcon
-        ) : status === "conflict" || status === "failed" ? (
-          warning
-        ) : (
-          <span className="workspace-status-dot" aria-hidden="true" />
+        <span
+          className="workspace-save-state"
+          role="status"
+          data-status={status}
+          title={message || t(`workspace.${status}`)}
+        >
+          {status === "saved" ? (
+            checkIcon
+          ) : status === "conflict" || status === "failed" ? (
+            warning
+          ) : (
+            <span className="workspace-status-dot" aria-hidden="true" />
+          )}
+          <span className="workspace-save-label">
+            {t(`workspace.${status}`)}
+          </span>
+        </span>
+        {backupStatus?.enabled && (
+          <>
+            <span className="workspace-sync-divider" aria-hidden="true" />
+            <WorkspaceBackupStatus status={backupStatus} compact />
+          </>
         )}
-        <span>{t(`workspace.${status}`)}</span>
-      </span>
+      </div>
       {status !== "saved" && (
         <WorkspaceActionsMenu label={t("workspace.saveActions")}>
           {status !== "conflict" && (

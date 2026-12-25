@@ -1517,7 +1517,11 @@ export const WorkspaceView = ({
                   </p>
                 )}
             </div>
-            <WorkspaceBackupStatus status={backupStatus} />
+            {!doc && backupStatus?.enabled && (
+              <div className="workspace-backup-footer">
+                <WorkspaceBackupStatus status={backupStatus} />
+              </div>
+            )}
           </aside>
         )}
         <main
@@ -1691,6 +1695,7 @@ export const WorkspaceView = ({
               onThemeChange={setTheme}
               headerTitleSlot={headerTitleSlot}
               headerStatusSlot={headerStatusSlot}
+              backupStatus={backupStatus}
               initialData={loaded.initialData}
               recoveredDraft={loaded.recoveredDraft}
               guard={guard}
