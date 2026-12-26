@@ -9,6 +9,7 @@ import { documentPath } from "../../data/workspace/client";
 import type {
   DocumentData,
   WorkspaceClient,
+  WorkspaceDocument,
 } from "../../data/workspace/client";
 
 export type WorkspaceAccent = {
@@ -372,6 +373,50 @@ export const WorkspaceDocThumbnail = ({
       ) : (
         <EmptySketchGraphic />
       )}
+    </div>
+  );
+};
+
+export const WorkspaceCardCollage = ({
+  ownerWindow,
+  client,
+  ws,
+  docs,
+  theme,
+}: {
+  ownerWindow: Window;
+  client: WorkspaceClient;
+  ws: string;
+  docs: WorkspaceDocument[];
+  theme: Theme;
+}) => {
+  const sample = docs.slice(0, 3);
+  if (sample.length === 0) {
+    return (
+      <div className="workspace-collage" data-count="0" aria-hidden="true">
+        <EmptySketchGraphic />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="workspace-collage"
+      data-count={String(sample.length)}
+      aria-hidden="true"
+    >
+      {sample.map((item) => (
+        <div className="workspace-collage-cell" key={item.id}>
+          <WorkspaceDocThumbnail
+            ownerWindow={ownerWindow}
+            client={client}
+            ws={ws}
+            doc={item.id}
+            updatedAt={item.updatedAt}
+            theme={theme}
+            compact
+          />
+        </div>
+      ))}
     </div>
   );
 };

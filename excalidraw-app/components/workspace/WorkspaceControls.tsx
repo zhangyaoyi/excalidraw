@@ -11,14 +11,18 @@ import type { TrashEntry } from "../../data/workspace/client";
 export const WorkspaceActionsMenu = ({
   label,
   className = "",
+  trigger,
   children,
 }: {
   label: string;
   className?: string;
+  trigger?: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const menu = useRef<HTMLDetailsElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
 
   useEffect(() => {
     const element = menu.current;
@@ -31,8 +35,6 @@ export const WorkspaceActionsMenu = ({
         element.open = false;
       }
     };
-    // A pointer press can blur the summary without moving focus to another
-    // element, especially when buttons do not receive focus on click.
     ownerDocument.addEventListener("pointerdown", dismissOutside, true);
     ownerDocument.addEventListener("focusin", dismissOutside);
     return () => {
@@ -41,10 +43,29 @@ export const WorkspaceActionsMenu = ({
     };
   }, [open]);
 
+  useLayoutEffect(() => {
+    const element = menu.current;
+    const panel = popover.current;
+    if (!open || !element || !panel) {
+      setOpenUp(false);
+      return;
+    }
+    const ownerWindow = element.ownerDocument.defaultView;
+    if (!ownerWindow) {
+      return;
+    }
+    const triggerRect = element.getBoundingClientRect();
+    const panelHeight = panel.offsetHeight || 160;
+    const spaceBelow = ownerWindow.innerHeight - triggerRect.bottom;
+    const spaceAbove = triggerRect.top;
+    setOpenUp(spaceBelow < panelHeight + 12 && spaceAbove > spaceBelow);
+  }, [open]);
+
   return (
     <details
       ref={menu}
       className={`workspace-action-menu ${className}`.trim()}
+      data-side={openUp ? "top" : "bottom"}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       onKeyDown={(event) => {
         if (event.key === "Escape" && event.currentTarget.open) {
@@ -55,9 +76,10 @@ export const WorkspaceActionsMenu = ({
       }}
     >
       <summary aria-label={label} title={label}>
-        {DotsHorizontalIcon}
+        {trigger ?? DotsHorizontalIcon}
       </summary>
       <div
+        ref={popover}
         className="workspace-action-popover"
         onClick={(event) => {
           if ((event.target as HTMLElement).closest("button") && menu.current) {

@@ -6,14 +6,17 @@ import { Excalidraw, MainMenu, serializeAsJSON } from "@excalidraw/excalidraw";
 import { t } from "@excalidraw/excalidraw/i18n";
 import {
   checkIcon,
+  chevronLeftIcon,
   copyIcon,
   downloadIcon,
-  pencilIcon,
+  LinkIcon,
+  searchIcon,
+  sidebarRightIcon,
+  TrashIcon,
   warning,
 } from "@excalidraw/excalidraw/components/icons";
 import { cleanAppStateForExport } from "@excalidraw/excalidraw/appState";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 
 import type { Theme } from "@excalidraw/element/types";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
@@ -62,11 +65,10 @@ type Props = {
   ws: string;
   doc: string;
   name: string;
+  workspaceName?: string;
   revision: string;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
-  headerTitleSlot: HTMLElement | null;
-  headerStatusSlot: HTMLElement | null;
   backupStatus?: BackupStatus;
   initialData: ImportedDataState;
   recoveredDraft?: { key: string; sequence: number };
@@ -75,8 +77,12 @@ type Props = {
   onReload: () => void;
   onRename?: () => void;
   onCopy: (scene: string) => void;
+  onCopyLink: () => void;
   onImport: (name: string, scene: ImportedDataState) => Promise<void>;
   onOpenFiles: () => void;
+  onBackToWorkspace: () => void;
+  onQuickOpen: () => void;
+  onOpenTrash?: () => void;
 };
 
 export const WorkspaceEditor = ({
@@ -85,11 +91,10 @@ export const WorkspaceEditor = ({
   ws,
   doc,
   name,
+  workspaceName,
   revision,
   theme,
   onThemeChange,
-  headerTitleSlot,
-  headerStatusSlot,
   backupStatus,
   initialData,
   recoveredDraft,
@@ -98,8 +103,12 @@ export const WorkspaceEditor = ({
   onReload,
   onRename,
   onCopy,
+  onCopyLink,
   onImport,
   onOpenFiles,
+  onBackToWorkspace,
+  onQuickOpen,
+  onOpenTrash,
 }: Props) => {
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [displayStatus, setDisplayStatus] = useState<SaveStatus>("saved");
@@ -267,56 +276,92 @@ export const WorkspaceEditor = ({
     }
   };
 
-  const titleNode = onRename ? (
-    <button
-      type="button"
-      className="workspace-doc-title-btn"
-      title={t("workspace.rename")}
-      onClick={onRename}
-    >
-      <span>{name}</span>
-      <span className="workspace-doc-title-edit" aria-hidden="true">
-        {pencilIcon}
-      </span>
-    </button>
-  ) : (
-    <strong className="workspace-doc-title-text">{name}</strong>
+  const hasError =
+    status === "conflict" ||
+    status === "failed" ||
+    backupStatus?.state === "error";
+  const indicatorState =
+    displayStatus === "conflict" ||
+    displayStatus === "failed" ||
+    backupStatus?.state === "error"
+      ? "error"
+      : displayStatus === "pending"
+      ? "pending"
+      : displayStatus === "saving" || backupStatus?.state === "syncing"
+      ? "saving"
+      : "saved";
+  const indicatorLabel =
+    message ||
+    (backupStatus?.state === "error"
+      ? t("workspace.backupFailed")
+      : backupStatus?.state === "syncing"
+      ? t("workspace.backupSyncing")
+      : t(`workspace.${status}`));
+
+  const needsBanner =
+    status === "conflict" || status === "failed" || draftFailed || !!message;
+
+  const renderTopLeft = () => (
+    <div className="workspace-canvas-chip">
+      <button
+        type="button"
+        className="workspace-canvas-back"
+        aria-label={workspaceName || t("workspace.backToWorkspace")}
+        title={workspaceName || t("workspace.backToWorkspace")}
+        onClick={onBackToWorkspace}
+      >
+        {chevronLeftIcon}
+      </button>
+      {onRename ? (
+        <button
+          type="button"
+          className="workspace-canvas-title"
+          title={t("workspace.rename")}
+          onClick={onRename}
+        >
+          <span>{name}</span>
+        </button>
+      ) : (
+        <span className="workspace-canvas-title is-static">{name}</span>
+      )}
+    </div>
   );
 
-  const statusNode = (
-    <div className="workspace-status-group">
+  const renderTopRight = () => {
+    const icon =
+      indicatorState === "saved" ? (
+        checkIcon
+      ) : indicatorState === "error" ? (
+        warning
+      ) : (
+        <span className="workspace-status-dot" aria-hidden="true" />
+      );
+
+    return (
       <div
-        className={`workspace-sync-capsule${
-          backupStatus?.enabled ? " has-backup" : ""
-        }`}
+        className={`workspace-canvas-status-icon${hasError ? " is-error" : ""}`}
+        data-state={indicatorState}
       >
-        <span
-          className="workspace-save-state"
-          role="status"
-          data-status={displayStatus}
-          title={message || t(`workspace.${status}`)}
-        >
-          {displayStatus === "saved" ? (
-            checkIcon
-          ) : displayStatus === "conflict" || displayStatus === "failed" ? (
-            warning
-          ) : (
-            <span className="workspace-status-dot" aria-hidden="true" />
-          )}
-          <span className="workspace-save-label">
-            {t(`workspace.${displayStatus}`)}
-          </span>
-        </span>
-        {backupStatus?.enabled && (
-          <>
-            <span className="workspace-sync-sep" aria-hidden="true" />
-            <WorkspaceBackupStatus status={backupStatus} compact />
-          </>
-        )}
-      </div>
-      {displayStatus !== "saved" && (
-        <WorkspaceActionsMenu label={t("workspace.saveActions")}>
-          {status !== "conflict" && (
+        <WorkspaceActionsMenu label={indicatorLabel} trigger={icon}>
+          <div className="workspace-status-popover-summary" role="status">
+            <span className="workspace-save-state" data-status={status}>
+              {status === "saved" ? (
+                checkIcon
+              ) : status === "conflict" || status === "failed" ? (
+                warning
+              ) : (
+                <span className="workspace-status-dot" aria-hidden="true" />
+              )}
+              <span>{t(`workspace.${status}`)}</span>
+            </span>
+            {backupStatus?.enabled && (
+              <div className="workspace-status-popover-backup">
+                <WorkspaceBackupStatus status={backupStatus} />
+              </div>
+            )}
+          </div>
+          <div className="workspace-menu-divider" role="separator" />
+          {(status === "pending" || status === "failed") && (
             <button onClick={() => void save.save(true)}>
               {checkIcon}
               <span>{t("workspace.saveNow")}</span>
@@ -337,17 +382,12 @@ export const WorkspaceEditor = ({
             <span>{t("workspace.downloadDraft")}</span>
           </button>
         </WorkspaceActionsMenu>
-      )}
-    </div>
-  );
-
-  const needsBanner =
-    status === "conflict" || status === "failed" || draftFailed || !!message;
+      </div>
+    );
+  };
 
   return (
     <>
-      {headerTitleSlot && createPortal(titleNode, headerTitleSlot)}
-      {headerStatusSlot && createPortal(statusNode, headerStatusSlot)}
       {needsBanner && (
         <div
           className="workspace-alert-bar"
@@ -409,6 +449,8 @@ export const WorkspaceEditor = ({
           UIOptions={{
             canvasActions: { loadScene: false, saveToActiveFile: false },
           }}
+          renderTopLeftUI={renderTopLeft}
+          renderTopRightUI={renderTopRight}
           onSceneFileDrop={(file, scene) => onImport(file.name, scene)}
           onChange={(elements, appState, files) => {
             const scene = getNonDeletedElements(elements);
@@ -441,9 +483,24 @@ export const WorkspaceEditor = ({
           }}
         >
           <MainMenu>
-            <MainMenu.Item icon={WorkspaceIcon} onSelect={onOpenFiles}>
-              {t("workspace.title")}
+            <MainMenu.Item icon={WorkspaceIcon} onSelect={onBackToWorkspace}>
+              {workspaceName || t("workspace.allWorkspaces")}
             </MainMenu.Item>
+            <MainMenu.Item icon={sidebarRightIcon} onSelect={onOpenFiles}>
+              {t("workspace.documents")}
+            </MainMenu.Item>
+            <MainMenu.Item icon={searchIcon} onSelect={onQuickOpen}>
+              {t("workspace.quickOpen")}
+            </MainMenu.Item>
+            <MainMenu.Item icon={LinkIcon} onSelect={onCopyLink}>
+              {t("workspace.copyLink")}
+            </MainMenu.Item>
+            {onOpenTrash && (
+              <MainMenu.Item icon={TrashIcon} onSelect={onOpenTrash}>
+                {t("workspace.trash")}
+              </MainMenu.Item>
+            )}
+            <MainMenu.Separator />
             <MainMenu.DefaultItems.Export />
             <MainMenu.DefaultItems.SaveAsImage />
             <MainMenu.DefaultItems.ToggleTheme allowSystemTheme={false} />

@@ -2,8 +2,7 @@ import { getNonDeletedElements } from "@excalidraw/element";
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { t } from "@excalidraw/excalidraw/i18n";
 import {
-  ArrowRightIcon,
-  checkIcon,
+  chevronLeftIcon,
   chevronRight,
   CloseIcon,
   downloadIcon,
@@ -15,7 +14,6 @@ import {
   pencilIcon,
   PlusIcon,
   searchIcon,
-  sidebarRightIcon,
   SunIcon,
   TrashIcon,
   warning,
@@ -43,7 +41,6 @@ import {
 
 import { downloadScene, WorkspaceEditor } from "./WorkspaceEditor";
 import { WorkspaceBackupStatus } from "./WorkspaceBackupStatus";
-import { WorkspaceIcon } from "./WorkspaceIcon";
 import {
   formatDocCount,
   formatRelativeTime,
@@ -56,16 +53,16 @@ import { WorkspacePalette } from "./WorkspacePalette";
 import {
   buildWorkspaceAccentMap,
   getWorkspaceAccent,
-  getWorkspaceInitial,
   workspaceAccentStyle,
+  WorkspaceCardCollage,
   WorkspaceDocThumbnail,
 } from "./WorkspacePreview";
 import {
   DEFAULT_WORKSPACE_STYLE,
   getWorkspaceStylePreset,
-  isWorkspaceStyleId,
+  resolveWorkspaceStyleId,
   WORKSPACE_STYLE_KEY,
-  WorkspaceStyleSwitcher,
+  WorkspaceStyleOptions,
 } from "./WorkspaceStyles";
 
 import type { DialogRequest } from "./WorkspaceControls";
@@ -99,16 +96,6 @@ const ListViewIcon = () => (
     <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
   </svg>
 );
-
-const formatWorkspaceCount = (count: number) =>
-  count === 1
-    ? t("workspace.workspaceCountOne")
-    : t("workspace.workspaceCount", { count });
-
-const formatFolderCount = (count: number) =>
-  count === 1
-    ? t("workspace.folderCountOne")
-    : t("workspace.folderCount", { count });
 
 type Props = {
   ownerWindow: Window;
@@ -258,7 +245,7 @@ export const WorkspaceView = ({
   const [stylePreset, setStylePresetState] = useState<WorkspaceStyleId>(() => {
     try {
       const saved = ownerWindow.localStorage.getItem(WORKSPACE_STYLE_KEY);
-      return isWorkspaceStyleId(saved) ? saved : DEFAULT_WORKSPACE_STYLE;
+      return resolveWorkspaceStyleId(saved);
     } catch {
       return DEFAULT_WORKSPACE_STYLE;
     }
@@ -285,11 +272,8 @@ export const WorkspaceView = ({
     const onStorage = (event: StorageEvent) => {
       if (event.key === THEME_STORAGE_KEY) {
         setThemeState(event.newValue === "dark" ? "dark" : "light");
-      } else if (
-        event.key === WORKSPACE_STYLE_KEY &&
-        isWorkspaceStyleId(event.newValue)
-      ) {
-        setStylePresetState(event.newValue);
+      } else if (event.key === WORKSPACE_STYLE_KEY && event.newValue) {
+        setStylePresetState(resolveWorkspaceStyleId(event.newValue));
       }
     };
     ownerWindow.addEventListener("storage", onStorage);
@@ -300,15 +284,14 @@ export const WorkspaceView = ({
   const [dragActive, setDragActive] = useState(false);
   const dragDepth = useRef(0);
   const [recentDocs, setRecentDocs] = useState<RecentEntry[]>([]);
-  const [headerTitleSlot, setHeaderTitleSlot] = useState<HTMLDivElement | null>(
-    null,
+  const [docsByWorkspace, setDocsByWorkspace] = useState<
+    Record<string, WorkspaceDocument[]>
+  >({});
+  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(
+    () => new Set(),
   );
-  const [headerStatusSlot, setHeaderStatusSlot] =
-    useState<HTMLDivElement | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
-  const copyTimer = useRef<number | null>(null);
 
   const isMac = useMemo(
     () => /Mac|iPhone|iPad/.test(ownerWindow.navigator.platform ?? ""),
@@ -327,28 +310,10 @@ export const WorkspaceView = ({
     }, 2400);
   };
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const mod = event.metaKey || event.ctrlKey;
-      if (mod && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setPaletteOpen((prev) => !prev);
-      } else if (mod && event.key === "\\" && ws && doc) {
-        event.preventDefault();
-        setShowFiles((prev) => !prev);
-      }
-    };
-    ownerWindow.addEventListener("keydown", onKeyDown, true);
-    return () => ownerWindow.removeEventListener("keydown", onKeyDown, true);
-  }, [doc, ownerWindow, ws]);
-
   useEffect(
     () => () => {
       if (toastTimer.current !== null) {
         ownerWindow.clearTimeout(toastTimer.current);
-      }
-      if (copyTimer.current !== null) {
-        ownerWindow.clearTimeout(copyTimer.current);
       }
     },
     [ownerWindow],
@@ -437,18 +402,20 @@ export const WorkspaceView = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, health?.authRequired, listVersion, token, ws]);
 
-  // Load recent drawings across workspaces when viewing Home
+  // Load recent drawings and cover previews across workspaces when viewing Home
   useEffect(() => {
     if (!client || ws || (health?.authRequired && !token)) {
       setRecentDocs([]);
+      setDocsByWorkspace({});
       return;
     }
     if (workspaces.length === 0) {
       setRecentDocs([]);
+      setDocsByWorkspace({});
       return;
     }
     const controller = new owner.AbortController();
-    const subset = workspaces.slice(0, 8);
+    const subset = workspaces.slice(0, 12);
     void Promise.all(
       subset.map((space) =>
         client
@@ -458,21 +425,39 @@ export const WorkspaceView = ({
             undefined,
             controller.signal,
           )
-          .then((res) =>
-            res.docs.map((item) => ({
-              ...item,
+          .then((res) => {
+            const sorted = [...res.docs].sort(
+              (a, b) =>
+                b.updatedAt.localeCompare(a.updatedAt) ||
+                a.id.localeCompare(b.id),
+            );
+            return {
               wsId: space.id,
-              wsName: space.name,
-            })),
-          )
-          .catch(() => [] as RecentEntry[]),
+              docs: sorted,
+              entries: sorted.map((item) => ({
+                ...item,
+                wsId: space.id,
+                wsName: space.name,
+              })),
+            };
+          })
+          .catch(() => ({
+            wsId: space.id,
+            docs: [] as WorkspaceDocument[],
+            entries: [] as RecentEntry[],
+          })),
       ),
-    ).then((lists) => {
+    ).then((results) => {
       if (controller.signal.aborted) {
         return;
       }
-      const merged = lists
-        .flat()
+      const nextMap: Record<string, WorkspaceDocument[]> = {};
+      for (const result of results) {
+        nextMap[result.wsId] = result.docs.slice(0, 3);
+      }
+      setDocsByWorkspace(nextMap);
+      const merged = results
+        .flatMap((result) => result.entries)
         .sort(
           (a, b) =>
             b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
@@ -484,6 +469,7 @@ export const WorkspaceView = ({
   }, [
     client,
     health?.authRequired,
+    listVersion,
     owner.AbortController,
     token,
     workspaces,
@@ -571,6 +557,7 @@ export const WorkspaceView = ({
     setDocuments([]);
     setFolders([]);
     setFolderId(null);
+    setCollapsedFolders(new Set());
     setDragActive(false);
     dragDepth.current = 0;
   }, [ws]);
@@ -772,11 +759,51 @@ export const WorkspaceView = ({
     }
   };
   const newDocument = async () => {
-    const name = await promptName(t("workspace.newDocument"));
-    if (name) {
-      await run(() => create(name));
+    if (!client || !ws || busy) {
+      return;
     }
+    await run(() => create(t("workspace.untitled")));
   };
+  const newDocumentRef = useRef(newDocument);
+  newDocumentRef.current = newDocument;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      } else if (mod && event.key === "\\" && ws && doc) {
+        event.preventDefault();
+        setShowFiles((prev) => !prev);
+      } else if (
+        !mod &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "n" &&
+        ws &&
+        !doc &&
+        canManage &&
+        !paletteOpen &&
+        !dialog &&
+        !trash
+      ) {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        event.preventDefault();
+        void newDocumentRef.current();
+      }
+    };
+    ownerWindow.addEventListener("keydown", onKeyDown, true);
+    return () => ownerWindow.removeEventListener("keydown", onKeyDown, true);
+  }, [canManage, dialog, doc, ownerWindow, paletteOpen, trash, ws]);
   const newFolder = async () => {
     const name = await promptName(t("workspace.newFolder"));
     if (client && ws && name) {
@@ -928,15 +955,7 @@ export const WorkspaceView = ({
   const copyLink = () => {
     const url = ownerWindow.location.href;
     const onSuccess = () => {
-      setLinkCopied(true);
       showToast(t("workspace.linkCopied"));
-      if (copyTimer.current !== null) {
-        ownerWindow.clearTimeout(copyTimer.current);
-      }
-      copyTimer.current = ownerWindow.setTimeout(() => {
-        setLinkCopied(false);
-        copyTimer.current = null;
-      }, 2000);
     };
     if (!ownerWindow.navigator.clipboard) {
       void ask({ title: t("workspace.copyLink"), initial: url });
@@ -957,6 +976,106 @@ export const WorkspaceView = ({
   const countFolderItems = (id: string) =>
     folders.filter((item) => item.parentId === id).length +
     documents.filter((item) => item.folderId === id).length;
+
+  const toggleFolderCollapse = (id: string) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const renderFolderTree = (
+    parentId: string | null,
+    depth = 0,
+  ): React.ReactNode => {
+    const branch = folders
+      .filter((folder) => (folder.parentId ?? null) === parentId)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!branch.length) {
+      return null;
+    }
+    return branch.map((folder) => {
+      const hasChildren = folders.some(
+        (candidate) => candidate.parentId === folder.id,
+      );
+      const isCollapsed = collapsedFolders.has(folder.id);
+      const isActive = folderId === folder.id;
+      return (
+        <li key={folder.id} className="workspace-tree-node">
+          <div
+            className="workspace-tree-row"
+            data-active={isActive}
+            style={{ "--tree-depth": depth } as React.CSSProperties}
+          >
+            {hasChildren ? (
+              <button
+                type="button"
+                className={`workspace-tree-toggle${
+                  isCollapsed ? "" : " is-open"
+                }`}
+                aria-label={t(
+                  isCollapsed
+                    ? "workspace.expandFolder"
+                    : "workspace.collapseFolder",
+                )}
+                aria-expanded={!isCollapsed}
+                onClick={() => toggleFolderCollapse(folder.id)}
+              >
+                {chevronRight}
+              </button>
+            ) : (
+              <span className="workspace-tree-spacer" aria-hidden="true" />
+            )}
+            <button
+              type="button"
+              className="workspace-tree-link"
+              title={folder.name}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => openFolder(folder.id)}
+            >
+              <span className="workspace-folder-icon" aria-hidden="true" />
+              <span className="workspace-tree-label">{folder.name}</span>
+            </button>
+            {canManage && ws && (
+              <WorkspaceActionsMenu
+                label={t("workspace.itemActions", { name: folder.name })}
+              >
+                <button
+                  disabled={busy}
+                  onClick={() => void rename(folder, folderPath(ws, folder.id))}
+                >
+                  {pencilIcon}
+                  <span>{t("workspace.rename")}</span>
+                </button>
+                <button disabled={busy} onClick={() => void move(folder, true)}>
+                  <span className="workspace-folder-icon" aria-hidden="true" />
+                  <span>{t("workspace.move")}</span>
+                </button>
+                <button
+                  className="workspace-danger"
+                  disabled={busy || !isFolderEmpty(folder.id)}
+                  onClick={() => void removeFolder(folder)}
+                >
+                  {TrashIcon}
+                  <span>{t("workspace.removeFolder")}</span>
+                </button>
+              </WorkspaceActionsMenu>
+            )}
+          </div>
+          {hasChildren && !isCollapsed && (
+            <ul className="workspace-tree-children">
+              {renderFolderTree(folder.id, depth + 1)}
+            </ul>
+          )}
+        </li>
+      );
+    });
+  };
 
   const isEditing = !!(loaded && loaded.path === path && ws && doc && client);
   const currentFolderName = breadcrumbs.length
@@ -1029,160 +1148,6 @@ export const WorkspaceView = ({
         onImportScene={ws ? () => fileInput.current?.click() : undefined}
         onOpenTrash={() => void run(showTrash)}
       />
-      <header className="workspace-toolbar">
-        <div className="workspace-toolbar-left">
-          {ws && doc && (
-            <button
-              className={`workspace-icon-button workspace-sidebar-toggle${
-                showFiles ? " is-active" : ""
-              }`}
-              aria-label={t("workspace.documents")}
-              title={`${t("workspace.documents")} (${
-                isMac ? "⌘\\" : "Ctrl+\\"
-              })`}
-              aria-expanded={showFiles}
-              onClick={() => setShowFiles(!showFiles)}
-            >
-              {sidebarRightIcon}
-            </button>
-          )}
-          <button
-            className="workspace-home-link"
-            onClick={() => void navigate(workspaceHash())}
-          >
-            <span className="workspace-brand-mark" aria-hidden="true">
-              {WorkspaceIcon}
-            </span>
-            <span className="workspace-home-link-label">
-              {t("workspace.title")}
-            </span>
-          </button>
-          {activeWorkspace && (
-            <>
-              <span className="workspace-crumb-sep" aria-hidden="true">
-                {chevronRight}
-              </span>
-              {doc ? (
-                <button
-                  className="workspace-toolbar-crumb workspace-crumb-link"
-                  title={activeWorkspace.name}
-                  onClick={() => void navigate(workspaceHash(ws))}
-                >
-                  <span
-                    className="workspace-crumb-dot"
-                    style={{
-                      background:
-                        theme === "dark"
-                          ? activeAccent?.colorDark
-                          : activeAccent?.color,
-                    }}
-                    aria-hidden="true"
-                  />
-                  {activeWorkspace.name}
-                </button>
-              ) : (
-                <span className="workspace-toolbar-crumb">
-                  <span
-                    className="workspace-crumb-dot"
-                    style={{
-                      background:
-                        theme === "dark"
-                          ? activeAccent?.colorDark
-                          : activeAccent?.color,
-                    }}
-                    aria-hidden="true"
-                  />
-                  {activeWorkspace.name}
-                </span>
-              )}
-            </>
-          )}
-          {doc && (
-            <>
-              <span className="workspace-crumb-sep" aria-hidden="true">
-                {chevronRight}
-              </span>
-              <div
-                className="workspace-header-title-slot"
-                ref={setHeaderTitleSlot}
-              />
-            </>
-          )}
-        </div>
-        <div className="workspace-toolbar-right">
-          {doc && (
-            <div
-              className="workspace-header-status-slot"
-              ref={setHeaderStatusSlot}
-            />
-          )}
-          {health && (
-            <button
-              className="workspace-quick-trigger"
-              aria-label={t("workspace.quickOpen")}
-              title={`${t("workspace.quickOpen")} (${shortcutLabel})`}
-              onClick={() => setPaletteOpen(true)}
-            >
-              {searchIcon}
-              <kbd>{shortcutLabel}</kbd>
-            </button>
-          )}
-          {doc && (
-            <button
-              className={`workspace-icon-button${
-                linkCopied ? " is-copied" : ""
-              }`}
-              aria-label={t("workspace.copyLink")}
-              title={
-                linkCopied ? t("workspace.linkCopied") : t("workspace.copyLink")
-              }
-              onClick={copyLink}
-            >
-              {linkCopied ? checkIcon : LinkIcon}
-            </button>
-          )}
-          {health?.authRequired && token && !unauthorized && (
-            <button
-              className="workspace-token-button"
-              onClick={() => setUnauthorized(true)}
-            >
-              {t("workspace.changeToken")}
-            </button>
-          )}
-          {canManage && (
-            <button
-              className={`workspace-icon-button${trash ? " is-active" : ""}`}
-              aria-label={
-                ws ? t("workspace.trash") : t("workspace.workspaceTrash")
-              }
-              title={ws ? t("workspace.trash") : t("workspace.workspaceTrash")}
-              aria-haspopup="dialog"
-              aria-expanded={!!trash}
-              disabled={busy}
-              onClick={() => (trash ? setTrash(null) : void run(showTrash))}
-            >
-              {TrashIcon}
-            </button>
-          )}
-          <WorkspaceStyleSwitcher
-            styleId={stylePreset}
-            theme={theme}
-            onSelect={(next) => setStylePreset(next, true)}
-          />
-          <button
-            className="workspace-icon-button"
-            aria-label={
-              theme === "dark" ? t("buttons.lightMode") : t("buttons.darkMode")
-            }
-            title={
-              theme === "dark" ? t("buttons.lightMode") : t("buttons.darkMode")
-            }
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          >
-            {theme === "dark" ? SunIcon : MoonIcon}
-          </button>
-        </div>
-      </header>
       {!checked && (
         <div className="workspace-loading-bar" role="status">
           <span className="workspace-spinner" aria-hidden="true" />
@@ -1261,6 +1226,21 @@ export const WorkspaceView = ({
         </div>
       )}
       <div className="workspace-body">
+        {ws && canManage && (
+          <input
+            ref={fileInput}
+            hidden
+            type="file"
+            accept=".excalidraw,.json,.png,.svg"
+            onChange={(event) => {
+              const imported = event.target.files?.[0];
+              event.target.value = "";
+              if (imported) {
+                importFile(imported);
+              }
+            }}
+          />
+        )}
         {ws && doc && showFiles && (
           <div
             className="workspace-drawer-backdrop"
@@ -1270,257 +1250,348 @@ export const WorkspaceView = ({
         )}
         {ws && (showFiles || !doc) && (
           <aside
-            className="workspace-files"
-            aria-label={t("workspace.documents")}
+            className={`workspace-files${doc ? " is-drawer" : " is-nav"}`}
+            aria-label={doc ? t("workspace.documents") : t("workspace.title")}
           >
-            <div className="workspace-sidebar-top">
-              {canManage && (
-                <div className="workspace-create">
-                  <button
-                    className="workspace-primary workspace-create-btn"
-                    disabled={busy}
-                    onClick={() => void newDocument()}
-                  >
-                    {PlusIcon}
-                    <span>{t("workspace.newDocument")}</span>
-                  </button>
-                  <WorkspaceActionsMenu label={t("workspace.createActions")}>
-                    <button disabled={busy} onClick={() => void newFolder()}>
-                      <span
-                        className="workspace-folder-icon"
-                        aria-hidden="true"
-                      />
-                      <span>{t("workspace.newFolder")}</span>
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => fileInput.current?.click()}
-                    >
-                      {LoadIcon}
-                      <span>{t("workspace.importScene")}</span>
-                    </button>
-                  </WorkspaceActionsMenu>
-                  <input
-                    ref={fileInput}
-                    hidden
-                    type="file"
-                    accept=".excalidraw,.json,.png,.svg"
-                    onChange={(event) => {
-                      const imported = event.target.files?.[0];
-                      event.target.value = "";
-                      if (imported) {
-                        importFile(imported);
-                      }
-                    }}
-                  />
-                </div>
-              )}
-              <label className="workspace-search">
-                {searchIcon}
-                <input
-                  type="search"
-                  aria-label={t("workspace.search")}
-                  placeholder={t("workspace.search")}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                {search && (
+            {!doc ? (
+              <>
+                <div className="workspace-nav-scroll">
                   <button
                     type="button"
-                    className="workspace-search-clear"
-                    aria-label={t("buttons.clear")}
-                    title={t("buttons.clear")}
-                    onClick={() => setSearch("")}
+                    className="workspace-nav-back"
+                    onClick={() => void navigate(workspaceHash())}
                   >
-                    {CloseIcon}
+                    {chevronLeftIcon}
+                    <span>{t("workspace.title")}</span>
                   </button>
-                )}
-              </label>
-              <nav
-                aria-label={t("workspace.rootFolder")}
-                className="workspace-folder-crumbs"
-              >
-                <button
-                  className={breadcrumbs.length === 0 ? "is-current" : ""}
-                  onClick={() => openFolder(null)}
-                >
-                  {t("workspace.rootFolder")}
-                </button>
-                {breadcrumbs.map((folder, index) => (
-                  <span key={folder.id}>
-                    {chevronRight}
-                    <button
-                      className={
-                        index === breadcrumbs.length - 1 ? "is-current" : ""
-                      }
-                      title={folder.name}
-                      onClick={() => openFolder(folder.id)}
-                    >
-                      {folder.name}
-                    </button>
-                  </span>
-                ))}
-              </nav>
-            </div>
-            <div className="workspace-sidebar-scroll">
-              {!normalizedSearch && children.length > 0 && (
-                <div className="workspace-sidebar-group">
-                  <div className="workspace-sidebar-section-label">
-                    <span>{t("workspace.folders")}</span>
-                    <span className="workspace-count-pill">
-                      {children.length}
-                    </span>
+
+                  <div className="workspace-sidebar-group">
+                    <ul className="workspace-nav-list">
+                      {workspaces.map((space) => {
+                        const isCurrent = space.id === ws;
+                        return (
+                          <li key={space.id}>
+                            <button
+                              type="button"
+                              className={`workspace-nav-item${
+                                isCurrent ? " is-active" : ""
+                              }`}
+                              aria-current={isCurrent ? "true" : undefined}
+                              onClick={() =>
+                                void navigate(workspaceHash(space.id))
+                              }
+                            >
+                              <span className="workspace-nav-label">
+                                {space.name}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
-                  <ul className="workspace-document-list">
-                    {children.map((folder) => (
-                      <li className="workspace-document-row" key={folder.id}>
+
+                  {(folders.length > 0 || folderId !== null) && (
+                    <div className="workspace-sidebar-group workspace-sidebar-folders">
+                      <ul className="workspace-tree">
+                        <li className="workspace-tree-node">
+                          <div
+                            className="workspace-tree-row"
+                            data-active={folderId === null && !normalizedSearch}
+                          >
+                            <span
+                              className="workspace-tree-spacer"
+                              aria-hidden="true"
+                            />
+                            <button
+                              type="button"
+                              className="workspace-tree-link"
+                              aria-current={
+                                folderId === null && !normalizedSearch
+                                  ? "page"
+                                  : undefined
+                              }
+                              onClick={() => openFolder(null)}
+                            >
+                              <span className="workspace-tree-label">
+                                {t("workspace.rootFolder")}
+                              </span>
+                            </button>
+                          </div>
+                        </li>
+                        {renderFolderTree(null, 0)}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+                {(backupStatus?.enabled || canManage) && (
+                  <div className="workspace-nav-footer">
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="workspace-nav-footer-btn"
+                        disabled={busy}
+                        onClick={() => void run(showTrash)}
+                      >
+                        {TrashIcon}
+                        <span>{t("workspace.trash")}</span>
+                      </button>
+                    )}
+                    {backupStatus?.enabled && (
+                      <WorkspaceBackupStatus status={backupStatus} />
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="workspace-sidebar-top">
+                  {canManage && (
+                    <div className="workspace-create">
+                      <button
+                        className="workspace-primary workspace-create-btn"
+                        disabled={busy}
+                        onClick={() => void newDocument()}
+                      >
+                        {PlusIcon}
+                        <span>{t("workspace.newDocument")}</span>
+                      </button>
+                      <WorkspaceActionsMenu
+                        label={t("workspace.createActions")}
+                      >
                         <button
-                          className="workspace-document-link"
-                          title={folder.name}
-                          onClick={() => openFolder(folder.id)}
+                          disabled={busy}
+                          onClick={() => void newFolder()}
                         >
                           <span
                             className="workspace-folder-icon"
                             aria-hidden="true"
                           />
-                          <span>{folder.name}</span>
-                          <span className="workspace-row-chevron">
-                            {chevronRight}
-                          </span>
+                          <span>{t("workspace.newFolder")}</span>
                         </button>
-                        {canManage && (
-                          <WorkspaceActionsMenu
-                            label={t("workspace.itemActions", {
-                              name: folder.name,
-                            })}
-                          >
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                void rename(folder, folderPath(ws, folder.id))
-                              }
-                            >
-                              {pencilIcon}
-                              <span>{t("workspace.rename")}</span>
-                            </button>
-                            <button
-                              disabled={busy}
-                              onClick={() => void move(folder, true)}
-                            >
-                              <span
-                                className="workspace-folder-icon"
-                                aria-hidden="true"
-                              />
-                              <span>{t("workspace.move")}</span>
-                            </button>
-                            <button
-                              className="workspace-danger"
-                              disabled={busy || !isFolderEmpty(folder.id)}
-                              onClick={() => void removeFolder(folder)}
-                            >
-                              {TrashIcon}
-                              <span>{t("workspace.removeFolder")}</span>
-                            </button>
-                          </WorkspaceActionsMenu>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {visibleDocs.length > 0 && (
-                <div className="workspace-sidebar-group">
-                  {!normalizedSearch && children.length > 0 && (
-                    <div className="workspace-sidebar-section-label">
-                      <span>{t("workspace.documents")}</span>
-                      <span className="workspace-count-pill">
-                        {visibleDocs.length}
-                      </span>
+                        <button
+                          disabled={busy}
+                          onClick={() => fileInput.current?.click()}
+                        >
+                          {LoadIcon}
+                          <span>{t("workspace.importScene")}</span>
+                        </button>
+                      </WorkspaceActionsMenu>
                     </div>
                   )}
-                  <ul className="workspace-document-list">
-                    {visibleDocs.map((item) => (
-                      <li
-                        className="workspace-document-row"
-                        key={item.id}
-                        data-active={item.id === doc}
+                  <label className="workspace-search">
+                    {searchIcon}
+                    <input
+                      type="search"
+                      aria-label={t("workspace.search")}
+                      placeholder={t("workspace.search")}
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                    />
+                    {search && (
+                      <button
+                        type="button"
+                        className="workspace-search-clear"
+                        aria-label={t("buttons.clear")}
+                        title={t("buttons.clear")}
+                        onClick={() => setSearch("")}
                       >
+                        {CloseIcon}
+                      </button>
+                    )}
+                  </label>
+                  <nav
+                    aria-label={t("workspace.rootFolder")}
+                    className="workspace-folder-crumbs"
+                  >
+                    <button
+                      className={breadcrumbs.length === 0 ? "is-current" : ""}
+                      onClick={() => openFolder(null)}
+                    >
+                      {t("workspace.rootFolder")}
+                    </button>
+                    {breadcrumbs.map((folder, index) => (
+                      <span key={folder.id}>
+                        {chevronRight}
                         <button
-                          className="workspace-document-link"
-                          title={item.name}
-                          aria-current={item.id === doc ? "page" : undefined}
-                          onClick={() => void openDocument(item.id)}
+                          className={
+                            index === breadcrumbs.length - 1 ? "is-current" : ""
+                          }
+                          title={folder.name}
+                          onClick={() => openFolder(folder.id)}
                         >
-                          <span
-                            className="workspace-doc-icon"
-                            aria-hidden="true"
-                          >
-                            {file}
-                          </span>
-                          <span className="workspace-doc-meta">
-                            <span className="workspace-doc-name">
-                              {item.name}
-                            </span>
-                            {normalizedSearch && item.folderId && (
-                              <small>{folderPathLabel(item.folderId)}</small>
-                            )}
-                          </span>
+                          {folder.name}
                         </button>
-                        {canManage && (
-                          <WorkspaceActionsMenu
-                            label={t("workspace.itemActions", {
-                              name: item.name,
-                            })}
+                      </span>
+                    ))}
+                  </nav>
+                </div>
+                <div className="workspace-sidebar-scroll">
+                  {!normalizedSearch && children.length > 0 && (
+                    <div className="workspace-sidebar-group">
+                      <div className="workspace-sidebar-section-label">
+                        <span>{t("workspace.folders")}</span>
+                        <span className="workspace-count-pill">
+                          {children.length}
+                        </span>
+                      </div>
+                      <ul className="workspace-document-list">
+                        {children.map((folder) => (
+                          <li
+                            className="workspace-document-row"
+                            key={folder.id}
                           >
                             <button
-                              disabled={busy}
-                              onClick={() =>
-                                void rename(item, documentPath(ws, item.id))
-                              }
-                            >
-                              {pencilIcon}
-                              <span>{t("workspace.rename")}</span>
-                            </button>
-                            <button
-                              disabled={busy}
-                              onClick={() => void move(item, false)}
+                              className="workspace-document-link"
+                              title={folder.name}
+                              onClick={() => openFolder(folder.id)}
                             >
                               <span
                                 className="workspace-folder-icon"
                                 aria-hidden="true"
                               />
-                              <span>{t("workspace.move")}</span>
+                              <span>{folder.name}</span>
+                              <span className="workspace-row-chevron">
+                                {chevronRight}
+                              </span>
                             </button>
+                            {canManage && (
+                              <WorkspaceActionsMenu
+                                label={t("workspace.itemActions", {
+                                  name: folder.name,
+                                })}
+                              >
+                                <button
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void rename(
+                                      folder,
+                                      folderPath(ws, folder.id),
+                                    )
+                                  }
+                                >
+                                  {pencilIcon}
+                                  <span>{t("workspace.rename")}</span>
+                                </button>
+                                <button
+                                  disabled={busy}
+                                  onClick={() => void move(folder, true)}
+                                >
+                                  <span
+                                    className="workspace-folder-icon"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{t("workspace.move")}</span>
+                                </button>
+                                <button
+                                  className="workspace-danger"
+                                  disabled={busy || !isFolderEmpty(folder.id)}
+                                  onClick={() => void removeFolder(folder)}
+                                >
+                                  {TrashIcon}
+                                  <span>{t("workspace.removeFolder")}</span>
+                                </button>
+                              </WorkspaceActionsMenu>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {visibleDocs.length > 0 && (
+                    <div className="workspace-sidebar-group">
+                      {!normalizedSearch && children.length > 0 && (
+                        <div className="workspace-sidebar-section-label">
+                          <span>{t("workspace.documents")}</span>
+                          <span className="workspace-count-pill">
+                            {visibleDocs.length}
+                          </span>
+                        </div>
+                      )}
+                      <ul className="workspace-document-list">
+                        {visibleDocs.map((item) => (
+                          <li
+                            className="workspace-document-row"
+                            key={item.id}
+                            data-active={item.id === doc}
+                          >
                             <button
-                              className="workspace-danger"
-                              disabled={busy}
-                              onClick={() => void remove(item)}
+                              className="workspace-document-link"
+                              title={item.name}
+                              aria-current={
+                                item.id === doc ? "page" : undefined
+                              }
+                              onClick={() => void openDocument(item.id)}
                             >
-                              {TrashIcon}
-                              <span>{t("workspace.moveToTrash")}</span>
+                              <span
+                                className="workspace-doc-icon"
+                                aria-hidden="true"
+                              >
+                                {file}
+                              </span>
+                              <span className="workspace-doc-meta">
+                                <span className="workspace-doc-name">
+                                  {item.name}
+                                </span>
+                                {normalizedSearch && item.folderId && (
+                                  <small>
+                                    {folderPathLabel(item.folderId)}
+                                  </small>
+                                )}
+                              </span>
                             </button>
-                          </WorkspaceActionsMenu>
+                            {canManage && (
+                              <WorkspaceActionsMenu
+                                label={t("workspace.itemActions", {
+                                  name: item.name,
+                                })}
+                              >
+                                <button
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void rename(item, documentPath(ws, item.id))
+                                  }
+                                >
+                                  {pencilIcon}
+                                  <span>{t("workspace.rename")}</span>
+                                </button>
+                                <button
+                                  disabled={busy}
+                                  onClick={() => void move(item, false)}
+                                >
+                                  <span
+                                    className="workspace-folder-icon"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{t("workspace.move")}</span>
+                                </button>
+                                <button
+                                  className="workspace-danger"
+                                  disabled={busy}
+                                  onClick={() => void remove(item)}
+                                >
+                                  {TrashIcon}
+                                  <span>{t("workspace.moveToTrash")}</span>
+                                </button>
+                              </WorkspaceActionsMenu>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {!visibleDocs.length &&
+                    (!children.length || normalizedSearch) && (
+                      <p className="workspace-list-empty">
+                        {t(
+                          normalizedSearch
+                            ? "workspace.noMatches"
+                            : "workspace.emptyFolder",
                         )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {!visibleDocs.length &&
-                (!children.length || normalizedSearch) && (
-                  <p className="workspace-list-empty">
-                    {t(
-                      normalizedSearch
-                        ? "workspace.noMatches"
-                        : "workspace.emptyFolder",
+                      </p>
                     )}
-                  </p>
-                )}
-            </div>
-            {!doc && backupStatus?.enabled && (
-              <div className="workspace-backup-footer">
-                <WorkspaceBackupStatus status={backupStatus} />
-              </div>
+                </div>
+              </>
             )}
           </aside>
         )}
@@ -1690,11 +1761,10 @@ export const WorkspaceView = ({
               ws={ws}
               doc={doc}
               name={docTitle}
+              workspaceName={activeWorkspace?.name}
               revision={loaded.revision}
               theme={theme}
               onThemeChange={setTheme}
-              headerTitleSlot={headerTitleSlot}
-              headerStatusSlot={headerStatusSlot}
               backupStatus={backupStatus}
               initialData={loaded.initialData}
               recoveredDraft={loaded.recoveredDraft}
@@ -1706,6 +1776,10 @@ export const WorkspaceView = ({
                   : undefined
               }
               onOpenFiles={() => setShowFiles(true)}
+              onBackToWorkspace={() => void navigate(workspaceHash(ws))}
+              onQuickOpen={() => setPaletteOpen(true)}
+              onCopyLink={copyLink}
+              onOpenTrash={canManage ? () => void run(showTrash) : undefined}
               onImport={importScene}
               onCopy={async (scene) => {
                 const name = await promptName(
@@ -1739,24 +1813,80 @@ export const WorkspaceView = ({
           )}
           {!ws && checked && (
             <section className="workspace-home">
-              <div className="workspace-home-hero">
-                <div className="workspace-home-hero-text">
+              <div className="workspace-page-head">
+                <div className="workspace-page-head-main">
                   <h1>{t("workspace.title")}</h1>
-                  <p>{t("workspace.homeDescription")}</p>
-                  <div className="workspace-hero-stats">
-                    <span className="workspace-stat-chip">
-                      {formatWorkspaceCount(workspaces.length)}
-                    </span>
-                    <span className="workspace-stat-chip">
-                      {formatDocCount(totalDocs)}
-                    </span>
-                    <WorkspaceBackupStatus status={backupStatus} />
+                  <div className="workspace-page-meta">
+                    <span>{formatDocCount(totalDocs)}</span>
+                    {backupStatus?.enabled && (
+                      <>
+                        <span
+                          className="workspace-meta-dot"
+                          aria-hidden="true"
+                        />
+                        <WorkspaceBackupStatus status={backupStatus} />
+                      </>
+                    )}
                   </div>
                 </div>
-                <div className="workspace-home-hero-actions">
+                <div className="workspace-head-controls">
+                  {health && (
+                    <button
+                      type="button"
+                      className="workspace-icon-button"
+                      aria-label={t("workspace.quickOpen")}
+                      title={`${t("workspace.quickOpen")} (${shortcutLabel})`}
+                      onClick={() => setPaletteOpen(true)}
+                    >
+                      {searchIcon}
+                    </button>
+                  )}
+                  <WorkspaceActionsMenu
+                    className="workspace-header-more"
+                    label={t("workspace.moreActions")}
+                  >
+                    {canManage && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          trash ? setTrash(null) : void run(showTrash)
+                        }
+                      >
+                        {TrashIcon}
+                        <span>{t("workspace.workspaceTrash")}</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() =>
+                        setTheme(theme === "dark" ? "light" : "dark")
+                      }
+                    >
+                      {theme === "dark" ? SunIcon : MoonIcon}
+                      <span>
+                        {theme === "dark"
+                          ? t("buttons.lightMode")
+                          : t("buttons.darkMode")}
+                      </span>
+                    </button>
+                    {health?.authRequired && token && !unauthorized && (
+                      <button onClick={() => setUnauthorized(true)}>
+                        {LinkIcon}
+                        <span>{t("workspace.changeToken")}</span>
+                      </button>
+                    )}
+                    <div className="workspace-menu-divider" role="separator" />
+                    <div className="workspace-style-popover-header">
+                      {t("workspace.style")}
+                    </div>
+                    <WorkspaceStyleOptions
+                      styleId={stylePreset}
+                      theme={theme}
+                      onSelect={(next) => setStylePreset(next, true)}
+                    />
+                  </WorkspaceActionsMenu>
                   {canManage && (
                     <button
-                      className="workspace-primary workspace-hero-cta"
+                      className="workspace-primary"
                       disabled={busy}
                       onClick={() => void newWorkspace()}
                     >
@@ -1770,85 +1900,68 @@ export const WorkspaceView = ({
               {workspaces.length > 0 ? (
                 <ul className="workspace-grid">
                   {workspaces.map((item) => (
-                    <li
-                      className="workspace-card"
-                      key={item.id}
-                      style={workspaceAccentStyle(getAccent(item.id), theme)}
-                    >
+                    <li className="workspace-card" key={item.id}>
                       <button
                         className="workspace-card-body"
                         onClick={() => void navigate(workspaceHash(item.id))}
                       >
-                        <div
-                          className="workspace-card-banner"
-                          aria-hidden="true"
-                        />
-                        <div className="workspace-card-content">
-                          <div className="workspace-card-top">
-                            <span className="workspace-card-avatar">
-                              {getWorkspaceInitial(item.name)}
-                            </span>
-                            <span
-                              className="workspace-card-arrow"
-                              aria-hidden="true"
-                            >
-                              {ArrowRightIcon}
-                            </span>
-                          </div>
-                          <div className="workspace-card-info">
-                            <strong>{item.name}</strong>
-                            <small>{formatDocCount(item.docCount)}</small>
-                          </div>
+                        <div className="workspace-card-cover">
+                          {client ? (
+                            <WorkspaceCardCollage
+                              ownerWindow={ownerWindow}
+                              client={client}
+                              ws={item.id}
+                              docs={docsByWorkspace[item.id] ?? []}
+                              theme={theme}
+                            />
+                          ) : (
+                            <div className="workspace-collage" data-count="0" />
+                          )}
                         </div>
                       </button>
-                      {canManage && (
-                        <WorkspaceActionsMenu
-                          className="workspace-card-menu"
-                          label={t("workspace.itemActions", {
-                            name: item.name,
-                          })}
+                      <div className="workspace-doc-card-meta-row">
+                        <button
+                          type="button"
+                          className="workspace-doc-card-text-btn"
+                          onClick={() => void navigate(workspaceHash(item.id))}
                         >
-                          <button
-                            disabled={busy}
-                            onClick={() =>
-                              void rename(item, workspacePath(item.id))
-                            }
+                          <strong>{item.name}</strong>
+                          <small className="workspace-tabular">
+                            {formatDocCount(item.docCount)}
+                          </small>
+                        </button>
+                        {canManage && (
+                          <WorkspaceActionsMenu
+                            className="workspace-doc-inline-menu"
+                            label={t("workspace.itemActions", {
+                              name: item.name,
+                            })}
                           >
-                            {pencilIcon}
-                            <span>{t("workspace.rename")}</span>
-                          </button>
-                          <button
-                            className="workspace-danger"
-                            disabled={busy || item.docCount > 0}
-                            onClick={() => void remove(item)}
-                          >
-                            {TrashIcon}
-                            <span>{t("workspace.moveToTrash")}</span>
-                          </button>
-                        </WorkspaceActionsMenu>
-                      )}
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                void rename(item, workspacePath(item.id))
+                              }
+                            >
+                              {pencilIcon}
+                              <span>{t("workspace.rename")}</span>
+                            </button>
+                            <button
+                              className="workspace-danger"
+                              disabled={busy || item.docCount > 0}
+                              onClick={() => void remove(item)}
+                            >
+                              {TrashIcon}
+                              <span>{t("workspace.moveToTrash")}</span>
+                            </button>
+                          </WorkspaceActionsMenu>
+                        )}
+                      </div>
                     </li>
                   ))}
-                  {canManage && (
-                    <li className="workspace-card-ghost">
-                      <button
-                        disabled={busy}
-                        onClick={() => void newWorkspace()}
-                      >
-                        <span
-                          className="workspace-ghost-plus"
-                          aria-hidden="true"
-                        >
-                          {PlusIcon}
-                        </span>
-                        <span>{t("workspace.newWorkspace")}</span>
-                      </button>
-                    </li>
-                  )}
                 </ul>
               ) : (
                 <div className="workspace-home-empty">
-                  <span className="workspace-empty-icon">{WorkspaceIcon}</span>
                   <p>{t("workspace.emptyHome")}</p>
                   {canManage && (
                     <button
@@ -1865,52 +1978,49 @@ export const WorkspaceView = ({
 
               {recentDocs.length > 0 && client && (
                 <div className="workspace-recent-section">
-                  <div className="workspace-section-header">
-                    <h2>{t("workspace.recentDrawings")}</h2>
-                    <span className="workspace-count-pill">
-                      {recentDocs.length}
-                    </span>
-                  </div>
+                  <h2 className="workspace-quiet-heading">
+                    {t("workspace.recentDrawings")}
+                  </h2>
                   <ul className="workspace-doc-grid">
-                    {recentDocs.map((item) => {
-                      const itemAccent = getAccent(item.wsId);
-                      return (
-                        <li
-                          className="workspace-doc-card"
-                          key={`${item.wsId}:${item.id}`}
-                          style={workspaceAccentStyle(itemAccent, theme)}
+                    {recentDocs.map((item) => (
+                      <li
+                        className="workspace-doc-card"
+                        key={`${item.wsId}:${item.id}`}
+                      >
+                        <button
+                          className="workspace-doc-card-body"
+                          onClick={() =>
+                            void navigate(workspaceHash(item.wsId, item.id))
+                          }
                         >
+                          <div className="workspace-doc-preview">
+                            <WorkspaceDocThumbnail
+                              ownerWindow={ownerWindow}
+                              client={client}
+                              ws={item.wsId}
+                              doc={item.id}
+                              updatedAt={item.updatedAt}
+                              theme={theme}
+                            />
+                          </div>
+                        </button>
+                        <div className="workspace-doc-card-meta-row">
                           <button
-                            className="workspace-doc-card-body"
+                            type="button"
+                            className="workspace-doc-card-text-btn"
                             onClick={() =>
                               void navigate(workspaceHash(item.wsId, item.id))
                             }
                           >
-                            <div className="workspace-doc-preview">
-                              <WorkspaceDocThumbnail
-                                ownerWindow={ownerWindow}
-                                client={client}
-                                ws={item.wsId}
-                                doc={item.id}
-                                updatedAt={item.updatedAt}
-                                theme={theme}
-                              />
-                            </div>
-                            <div className="workspace-doc-card-footer">
-                              <strong>{item.name}</strong>
-                              <div className="workspace-doc-card-sub">
-                                <span className="workspace-ws-badge">
-                                  {item.wsName}
-                                </span>
-                                <small>
-                                  {formatRelativeTime(item.updatedAt)}
-                                </small>
-                              </div>
-                            </div>
+                            <strong>{item.name}</strong>
+                            <small className="workspace-tabular">
+                              {item.wsName} ·{" "}
+                              {formatRelativeTime(item.updatedAt)}
+                            </small>
                           </button>
-                        </li>
-                      );
-                    })}
+                        </div>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               )}
@@ -1918,223 +2028,284 @@ export const WorkspaceView = ({
           )}
           {ws && !doc && (
             <section className="workspace-overview">
-              <div className="workspace-overview-hero">
-                <div className="workspace-overview-hero-left">
-                  <span className="workspace-overview-avatar">
-                    {activeWorkspace
-                      ? getWorkspaceInitial(activeWorkspace.name)
-                      : "W"}
-                  </span>
-                  <div>
-                    <h1>{currentFolderName}</h1>
-                    <div className="workspace-hero-stats">
-                      <span className="workspace-stat-chip">
-                        {formatDocCount(
-                          normalizedSearch
-                            ? visibleDocs.length
-                            : documents.length,
-                        )}
-                      </span>
-                      {!normalizedSearch && children.length > 0 && (
-                        <span className="workspace-stat-chip">
-                          {formatFolderCount(children.length)}
+              <div className="workspace-page-head">
+                <div className="workspace-page-head-main">
+                  {breadcrumbs.length > 0 && (
+                    <nav
+                      aria-label={t("workspace.rootFolder")}
+                      className="workspace-overview-crumbs"
+                    >
+                      <button type="button" onClick={() => openFolder(null)}>
+                        {activeWorkspace?.name ?? t("workspace.rootFolder")}
+                      </button>
+                      {breadcrumbs.slice(0, -1).map((folder) => (
+                        <span key={folder.id}>
+                          {chevronRight}
+                          <button
+                            type="button"
+                            onClick={() => openFolder(folder.id)}
+                          >
+                            {folder.name}
+                          </button>
                         </span>
+                      ))}
+                      <span>{chevronRight}</span>
+                    </nav>
+                  )}
+                  <h1>{currentFolderName}</h1>
+                  <div className="workspace-page-meta">
+                    <span>
+                      {formatDocCount(
+                        normalizedSearch
+                          ? visibleDocs.length
+                          : documents.length,
                       )}
-                    </div>
+                    </span>
                   </div>
                 </div>
-                {canManage && (
-                  <div className="workspace-overview-actions">
+                <div className="workspace-head-controls">
+                  {health && (
+                    <button
+                      type="button"
+                      className="workspace-icon-button"
+                      aria-label={t("workspace.quickOpen")}
+                      title={`${t("workspace.quickOpen")} (${shortcutLabel})`}
+                      onClick={() => setPaletteOpen(true)}
+                    >
+                      {searchIcon}
+                    </button>
+                  )}
+                  {visibleDocs.length > 1 && (
+                    <select
+                      className="workspace-sort-select"
+                      aria-label={t("workspace.sortUpdated")}
+                      value={sortMode}
+                      onChange={(event) =>
+                        setSortMode(event.target.value as SortMode)
+                      }
+                    >
+                      <option value="updated">
+                        {t("workspace.sortUpdated")}
+                      </option>
+                      <option value="name">{t("workspace.sortName")}</option>
+                      <option value="oldest">
+                        {t("workspace.sortOldest")}
+                      </option>
+                    </select>
+                  )}
+                  {visibleDocs.length > 0 && (
+                    <div className="workspace-view-toggle" role="group">
+                      <button
+                        type="button"
+                        className={viewMode === "grid" ? "is-active" : ""}
+                        aria-label={t("workspace.gridView")}
+                        title={t("workspace.gridView")}
+                        aria-pressed={viewMode === "grid"}
+                        onClick={() => setViewMode("grid")}
+                      >
+                        {gridIcon}
+                      </button>
+                      <button
+                        type="button"
+                        className={viewMode === "list" ? "is-active" : ""}
+                        aria-label={t("workspace.listView")}
+                        title={t("workspace.listView")}
+                        aria-pressed={viewMode === "list"}
+                        onClick={() => setViewMode("list")}
+                      >
+                        <ListViewIcon />
+                      </button>
+                    </div>
+                  )}
+                  <WorkspaceActionsMenu
+                    className="workspace-header-more"
+                    label={t("workspace.moreActions")}
+                  >
+                    {canManage && (
+                      <>
+                        <button
+                          disabled={busy}
+                          onClick={() => void newFolder()}
+                        >
+                          <span
+                            className="workspace-folder-icon"
+                            aria-hidden="true"
+                          />
+                          <span>{t("workspace.newFolder")}</span>
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => fileInput.current?.click()}
+                        >
+                          {LoadIcon}
+                          <span>{t("workspace.importScene")}</span>
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            trash ? setTrash(null) : void run(showTrash)
+                          }
+                        >
+                          {TrashIcon}
+                          <span>{t("workspace.trash")}</span>
+                        </button>
+                        <div
+                          className="workspace-menu-divider"
+                          role="separator"
+                        />
+                      </>
+                    )}
+                    <button
+                      onClick={() =>
+                        setTheme(theme === "dark" ? "light" : "dark")
+                      }
+                    >
+                      {theme === "dark" ? SunIcon : MoonIcon}
+                      <span>
+                        {theme === "dark"
+                          ? t("buttons.lightMode")
+                          : t("buttons.darkMode")}
+                      </span>
+                    </button>
+                    {health?.authRequired && token && !unauthorized && (
+                      <button onClick={() => setUnauthorized(true)}>
+                        {LinkIcon}
+                        <span>{t("workspace.changeToken")}</span>
+                      </button>
+                    )}
+                    <div className="workspace-menu-divider" role="separator" />
+                    <div className="workspace-style-popover-header">
+                      {t("workspace.style")}
+                    </div>
+                    <WorkspaceStyleOptions
+                      styleId={stylePreset}
+                      theme={theme}
+                      onSelect={(next) => setStylePreset(next, true)}
+                    />
+                  </WorkspaceActionsMenu>
+                  {canManage && (
                     <button
                       className="workspace-primary"
+                      title={`${t("workspace.newDocument")} (N)`}
                       disabled={busy}
                       onClick={() => void newDocument()}
                     >
                       {PlusIcon}
                       <span>{t("workspace.newDocument")}</span>
                     </button>
-                    <button
-                      className="workspace-btn-subtle"
-                      disabled={busy}
-                      onClick={() => void newFolder()}
-                    >
-                      <span
-                        className="workspace-folder-icon"
-                        aria-hidden="true"
-                      />
-                      <span>{t("workspace.newFolder")}</span>
-                    </button>
-                    <button
-                      className="workspace-btn-subtle"
-                      disabled={busy}
-                      onClick={() => fileInput.current?.click()}
-                    >
-                      {LoadIcon}
-                      <span>{t("workspace.importScene")}</span>
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               {!normalizedSearch && children.length > 0 && (
-                <div className="workspace-overview-section">
-                  <div className="workspace-section-header">
-                    <h2>{t("workspace.folders")}</h2>
-                    <span className="workspace-count-pill">
-                      {children.length}
-                    </span>
-                  </div>
-                  <ul className="workspace-folder-grid">
-                    {children.map((folder) => {
-                      const itemCount = countFolderItems(folder.id);
-                      return (
-                        <li className="workspace-folder-card" key={folder.id}>
-                          <button
-                            className="workspace-folder-card-body"
-                            onClick={() => openFolder(folder.id)}
+                <ul className="workspace-folder-grid">
+                  {children.map((folder) => {
+                    const itemCount = countFolderItems(folder.id);
+                    return (
+                      <li className="workspace-folder-card" key={folder.id}>
+                        <button
+                          className="workspace-folder-card-body"
+                          onClick={() => openFolder(folder.id)}
+                        >
+                          <span
+                            className="workspace-folder-icon"
+                            aria-hidden="true"
+                          />
+                          <span className="workspace-folder-card-info">
+                            <strong>{folder.name}</strong>
+                            <small className="workspace-tabular">
+                              {itemCount}
+                            </small>
+                          </span>
+                        </button>
+                        {canManage && (
+                          <WorkspaceActionsMenu
+                            className="workspace-card-menu"
+                            label={t("workspace.itemActions", {
+                              name: folder.name,
+                            })}
                           >
-                            <span
-                              className="workspace-folder-icon is-large"
-                              aria-hidden="true"
-                            />
-                            <span className="workspace-folder-card-info">
-                              <strong>{folder.name}</strong>
-                              <small>{itemCount}</small>
-                            </span>
-                          </button>
-                          {canManage && (
-                            <WorkspaceActionsMenu
-                              className="workspace-card-menu"
-                              label={t("workspace.itemActions", {
-                                name: folder.name,
-                              })}
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                void rename(folder, folderPath(ws, folder.id))
+                              }
                             >
-                              <button
-                                disabled={busy}
-                                onClick={() =>
-                                  void rename(folder, folderPath(ws, folder.id))
-                                }
-                              >
-                                {pencilIcon}
-                                <span>{t("workspace.rename")}</span>
-                              </button>
-                              <button
-                                disabled={busy}
-                                onClick={() => void move(folder, true)}
-                              >
-                                <span
-                                  className="workspace-folder-icon"
-                                  aria-hidden="true"
-                                />
-                                <span>{t("workspace.move")}</span>
-                              </button>
-                              <button
-                                className="workspace-danger"
-                                disabled={busy || !isFolderEmpty(folder.id)}
-                                onClick={() => void removeFolder(folder)}
-                              >
-                                {TrashIcon}
-                                <span>{t("workspace.removeFolder")}</span>
-                              </button>
-                            </WorkspaceActionsMenu>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
+                              {pencilIcon}
+                              <span>{t("workspace.rename")}</span>
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={() => void move(folder, true)}
+                            >
+                              <span
+                                className="workspace-folder-icon"
+                                aria-hidden="true"
+                              />
+                              <span>{t("workspace.move")}</span>
+                            </button>
+                            <button
+                              className="workspace-danger"
+                              disabled={busy || !isFolderEmpty(folder.id)}
+                              onClick={() => void removeFolder(folder)}
+                            >
+                              {TrashIcon}
+                              <span>{t("workspace.removeFolder")}</span>
+                            </button>
+                          </WorkspaceActionsMenu>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
 
               {visibleDocs.length > 0 ? (
-                <div className="workspace-overview-section">
-                  <div className="workspace-section-header is-toolbar">
-                    <div className="workspace-section-title">
-                      <h2>{t("workspace.documents")}</h2>
-                      <span className="workspace-count-pill">
-                        {visibleDocs.length}
-                      </span>
-                    </div>
-                    <div className="workspace-view-controls">
-                      <select
-                        className="workspace-sort-select"
-                        aria-label={t("workspace.sortUpdated")}
-                        value={sortMode}
-                        onChange={(event) =>
-                          setSortMode(event.target.value as SortMode)
-                        }
-                      >
-                        <option value="updated">
-                          {t("workspace.sortUpdated")}
-                        </option>
-                        <option value="name">{t("workspace.sortName")}</option>
-                        <option value="oldest">
-                          {t("workspace.sortOldest")}
-                        </option>
-                      </select>
-                      <div className="workspace-view-toggle" role="group">
+                viewMode === "grid" ? (
+                  <ul className="workspace-doc-grid">
+                    {visibleDocs.map((item) => (
+                      <li className="workspace-doc-card" key={item.id}>
                         <button
-                          type="button"
-                          className={viewMode === "grid" ? "is-active" : ""}
-                          aria-label={t("workspace.gridView")}
-                          title={t("workspace.gridView")}
-                          aria-pressed={viewMode === "grid"}
-                          onClick={() => setViewMode("grid")}
+                          className="workspace-doc-card-body"
+                          onClick={() => void openDocument(item.id)}
                         >
-                          {gridIcon}
+                          <div className="workspace-doc-preview">
+                            {client ? (
+                              <WorkspaceDocThumbnail
+                                ownerWindow={ownerWindow}
+                                client={client}
+                                ws={ws}
+                                doc={item.id}
+                                updatedAt={item.updatedAt}
+                                theme={theme}
+                              />
+                            ) : (
+                              <span
+                                className="workspace-doc-preview-icon"
+                                aria-hidden="true"
+                              >
+                                {file}
+                              </span>
+                            )}
+                          </div>
                         </button>
-                        <button
-                          type="button"
-                          className={viewMode === "list" ? "is-active" : ""}
-                          aria-label={t("workspace.listView")}
-                          title={t("workspace.listView")}
-                          aria-pressed={viewMode === "list"}
-                          onClick={() => setViewMode("list")}
-                        >
-                          <ListViewIcon />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  {viewMode === "grid" ? (
-                    <ul className="workspace-doc-grid">
-                      {visibleDocs.map((item) => (
-                        <li className="workspace-doc-card" key={item.id}>
+                        <div className="workspace-doc-card-meta-row">
                           <button
-                            className="workspace-doc-card-body"
+                            type="button"
+                            className="workspace-doc-card-text-btn"
                             onClick={() => void openDocument(item.id)}
                           >
-                            <div className="workspace-doc-preview">
-                              {client ? (
-                                <WorkspaceDocThumbnail
-                                  ownerWindow={ownerWindow}
-                                  client={client}
-                                  ws={ws}
-                                  doc={item.id}
-                                  updatedAt={item.updatedAt}
-                                  theme={theme}
-                                />
-                              ) : (
-                                <span
-                                  className="workspace-doc-preview-icon"
-                                  aria-hidden="true"
-                                >
-                                  {file}
-                                </span>
-                              )}
-                            </div>
-                            <div className="workspace-doc-card-footer">
-                              <strong>{item.name}</strong>
-                              <small>
-                                {normalizedSearch && item.folderId
-                                  ? `${folderPathLabel(item.folderId)} · `
-                                  : ""}
-                                {formatRelativeTime(item.updatedAt)}
-                              </small>
-                            </div>
+                            <strong>{item.name}</strong>
+                            <small className="workspace-tabular">
+                              {normalizedSearch && item.folderId
+                                ? `${folderPathLabel(item.folderId)} · `
+                                : ""}
+                              {formatRelativeTime(item.updatedAt)}
+                            </small>
                           </button>
                           {canManage && (
                             <WorkspaceActionsMenu
-                              className="workspace-card-menu"
+                              className="workspace-doc-inline-menu"
                               label={t("workspace.itemActions", {
                                 name: item.name,
                               })}
@@ -2168,10 +2339,12 @@ export const WorkspaceView = ({
                               </button>
                             </WorkspaceActionsMenu>
                           )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="workspace-doc-table-wrap">
                     <ul className="workspace-doc-table">
                       {visibleDocs.map((item) => (
                         <li className="workspace-doc-table-row" key={item.id}>
@@ -2196,11 +2369,13 @@ export const WorkspaceView = ({
                             </div>
                             <span className="workspace-doc-table-name">
                               <strong>{item.name}</strong>
-                              {normalizedSearch && item.folderId && (
-                                <small>{folderPathLabel(item.folderId)}</small>
-                              )}
                             </span>
-                            <time className="workspace-doc-table-time">
+                            <span className="workspace-doc-table-folder">
+                              {item.folderId
+                                ? folderPathLabel(item.folderId)
+                                : ""}
+                            </span>
+                            <time className="workspace-doc-table-time workspace-tabular">
                               {formatRelativeTime(item.updatedAt)}
                             </time>
                           </button>
@@ -2242,40 +2417,26 @@ export const WorkspaceView = ({
                         </li>
                       ))}
                     </ul>
-                  )}
-                </div>
+                  </div>
+                )
               ) : !children.length || normalizedSearch ? (
                 <div className="workspace-home-empty">
-                  <span className="workspace-empty-icon">{file}</span>
-                  <h2>
+                  <p>
                     {t(
                       normalizedSearch
                         ? "workspace.noMatches"
-                        : "workspace.chooseDocument",
+                        : "workspace.emptyWorkspaceHint",
                     )}
-                  </h2>
-                  {!normalizedSearch && (
-                    <p>{t("workspace.emptyWorkspaceHint")}</p>
-                  )}
+                  </p>
                   {canManage && !normalizedSearch && (
-                    <div className="workspace-empty-actions">
-                      <button
-                        className="workspace-primary"
-                        disabled={busy}
-                        onClick={() => void newDocument()}
-                      >
-                        {PlusIcon}
-                        <span>{t("workspace.newDocument")}</span>
-                      </button>
-                      <button
-                        className="workspace-btn-subtle"
-                        disabled={busy}
-                        onClick={() => fileInput.current?.click()}
-                      >
-                        {LoadIcon}
-                        <span>{t("workspace.importScene")}</span>
-                      </button>
-                    </div>
+                    <button
+                      className="workspace-primary"
+                      disabled={busy}
+                      onClick={() => void newDocument()}
+                    >
+                      {PlusIcon}
+                      <span>{t("workspace.newDocument")}</span>
+                    </button>
                   )}
                 </div>
               ) : null}

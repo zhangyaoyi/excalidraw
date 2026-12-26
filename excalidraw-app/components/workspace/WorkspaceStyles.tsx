@@ -4,97 +4,55 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Theme } from "@excalidraw/element/types";
 
-export type WorkspaceStyleId =
-  | "sketch"
-  | "editorial"
-  | "studio"
-  | "blueprint"
-  | "glass"
-  | "terminal"
-  | "bento";
+export type WorkspaceStyleId = "studio" | "paper" | "editorial" | "terminal";
 
 export const WORKSPACE_STYLE_KEY = "excalidraw-workspace-style";
-export const DEFAULT_WORKSPACE_STYLE: WorkspaceStyleId = "sketch";
+export const DEFAULT_WORKSPACE_STYLE: WorkspaceStyleId = "studio";
 
 export type WorkspaceStylePreset = {
   id: WorkspaceStyleId;
-  code: string;
   labelKey:
-    | "workspace.styleSketch"
-    | "workspace.styleEditorial"
     | "workspace.styleStudio"
-    | "workspace.styleBlueprint"
-    | "workspace.styleGlass"
-    | "workspace.styleTerminal"
-    | "workspace.styleBento";
+    | "workspace.stylePaper"
+    | "workspace.styleEditorial"
+    | "workspace.styleTerminal";
   descKey:
-    | "workspace.styleSketchDesc"
-    | "workspace.styleEditorialDesc"
     | "workspace.styleStudioDesc"
-    | "workspace.styleBlueprintDesc"
-    | "workspace.styleGlassDesc"
-    | "workspace.styleTerminalDesc"
-    | "workspace.styleBentoDesc";
+    | "workspace.stylePaperDesc"
+    | "workspace.styleEditorialDesc"
+    | "workspace.styleTerminalDesc";
   swatchesLight: [string, string, string];
   swatchesDark: [string, string, string];
 };
 
 export const WORKSPACE_STYLES: WorkspaceStylePreset[] = [
   {
-    id: "sketch",
-    code: "A",
-    labelKey: "workspace.styleSketch",
-    descKey: "workspace.styleSketchDesc",
-    swatchesLight: ["#faf8f3", "#6965db", "#fff3bf"],
-    swatchesDark: ["#17171c", "#a8a5ff", "#f5c642"],
+    id: "studio",
+    labelKey: "workspace.styleStudio",
+    descKey: "workspace.styleStudioDesc",
+    swatchesLight: ["#f7f7f5", "#ffffff", "#141413"],
+    swatchesDark: ["#0e0e0f", "#18181a", "#f2f2ef"],
+  },
+  {
+    id: "paper",
+    labelKey: "workspace.stylePaper",
+    descKey: "workspace.stylePaperDesc",
+    swatchesLight: ["#faf6ed", "#fffdf8", "#2a2722"],
+    swatchesDark: ["#161513", "#211f1b", "#f0ece3"],
   },
   {
     id: "editorial",
-    code: "C",
     labelKey: "workspace.styleEditorial",
     descKey: "workspace.styleEditorialDesc",
-    swatchesLight: ["#fbfbfa", "#f4f2ed", "#2f2d2a"],
-    swatchesDark: ["#191918", "#252422", "#e6e3dc"],
-  },
-  {
-    id: "studio",
-    code: "D",
-    labelKey: "workspace.styleStudio",
-    descKey: "workspace.styleStudioDesc",
-    swatchesLight: ["#eceef2", "#ffffff", "#6965db"],
-    swatchesDark: ["#18191d", "#24252c", "#7c78f2"],
-  },
-  {
-    id: "blueprint",
-    code: "F",
-    labelKey: "workspace.styleBlueprint",
-    descKey: "workspace.styleBlueprintDesc",
-    swatchesLight: ["#f2f6fa", "#1d569e", "#d9381e"],
-    swatchesDark: ["#0a1b30", "#5da9ff", "#ffb703"],
-  },
-  {
-    id: "glass",
-    code: "G",
-    labelKey: "workspace.styleGlass",
-    descKey: "workspace.styleGlassDesc",
-    swatchesLight: ["#eef2f9", "#007aff", "#c49bff"],
-    swatchesDark: ["#0f121b", "#0a84ff", "#8b5cf6"],
+    swatchesLight: ["#fbfbf9", "#f2f0eb", "#2b2926"],
+    swatchesDark: ["#171716", "#22211f", "#e6e3dc"],
   },
   {
     id: "terminal",
-    code: "H",
     labelKey: "workspace.styleTerminal",
     descKey: "workspace.styleTerminalDesc",
     swatchesLight: ["#f1f3ef", "#0b7a5c", "#20382b"],
     swatchesDark: ["#080b0e", "#22c55e", "#38bdf8"],
-  },
-  {
-    id: "bento",
-    code: "J",
-    labelKey: "workspace.styleBento",
-    descKey: "workspace.styleBentoDesc",
-    swatchesLight: ["#ede9e1", "#ffffff", "#ea580c"],
-    swatchesDark: ["#141416", "#232328", "#ff7324"],
   },
 ];
 
@@ -102,6 +60,18 @@ export const isWorkspaceStyleId = (
   value: string | null | undefined,
 ): value is WorkspaceStyleId =>
   WORKSPACE_STYLES.some((preset) => preset.id === value);
+
+export const resolveWorkspaceStyleId = (
+  value: string | null | undefined,
+): WorkspaceStyleId => {
+  if (isWorkspaceStyleId(value)) {
+    return value;
+  }
+  if (value === "sketch") {
+    return "paper";
+  }
+  return DEFAULT_WORKSPACE_STYLE;
+};
 
 export const getWorkspaceStylePreset = (
   id: WorkspaceStyleId,
@@ -142,6 +112,45 @@ export const WorkspaceStyleSwatches = ({
   );
 };
 
+export const WorkspaceStyleOptions = ({
+  styleId,
+  theme,
+  onSelect,
+}: {
+  styleId: WorkspaceStyleId;
+  theme: Theme;
+  onSelect: (next: WorkspaceStyleId) => void;
+}) => (
+  <>
+    {WORKSPACE_STYLES.map((preset) => {
+      const isSelected = preset.id === styleId;
+      return (
+        <button
+          key={preset.id}
+          type="button"
+          role="menuitemradio"
+          aria-checked={isSelected}
+          className={`workspace-style-option${
+            isSelected ? " is-selected" : ""
+          }`}
+          onClick={() => onSelect(preset.id)}
+        >
+          <WorkspaceStyleSwatches preset={preset} theme={theme} />
+          <span className="workspace-style-option-text">
+            <span className="workspace-style-option-name">
+              {t(preset.labelKey)}
+            </span>
+            <small>{t(preset.descKey)}</small>
+          </span>
+          {isSelected && (
+            <span className="workspace-style-option-check">{checkIcon}</span>
+          )}
+        </button>
+      );
+    })}
+  </>
+);
+
 export const WorkspaceStyleSwitcher = ({
   styleId,
   theme,
@@ -175,7 +184,7 @@ export const WorkspaceStyleSwitcher = ({
 
   const active = getWorkspaceStylePreset(styleId);
   const activeSwatch =
-    theme === "dark" ? active.swatchesDark[1] : active.swatchesLight[1];
+    theme === "dark" ? active.swatchesDark[2] : active.swatchesLight[2];
 
   return (
     <details
@@ -210,43 +219,17 @@ export const WorkspaceStyleSwitcher = ({
         <div className="workspace-style-popover-header">
           {t("workspace.style")}
         </div>
-        {WORKSPACE_STYLES.map((preset) => {
-          const isSelected = preset.id === styleId;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={isSelected}
-              className={`workspace-style-option${
-                isSelected ? " is-selected" : ""
-              }`}
-              onClick={() => {
-                onSelect(preset.id);
-                if (detailsRef.current) {
-                  detailsRef.current.open = false;
-                  detailsRef.current.querySelector("summary")?.focus();
-                }
-              }}
-            >
-              <WorkspaceStyleSwatches preset={preset} theme={theme} />
-              <span className="workspace-style-option-text">
-                <span className="workspace-style-option-name">
-                  <span className="workspace-style-option-code">
-                    {preset.code}
-                  </span>
-                  <span>{t(preset.labelKey)}</span>
-                </span>
-                <small>{t(preset.descKey)}</small>
-              </span>
-              {isSelected && (
-                <span className="workspace-style-option-check">
-                  {checkIcon}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        <WorkspaceStyleOptions
+          styleId={styleId}
+          theme={theme}
+          onSelect={(next) => {
+            onSelect(next);
+            if (detailsRef.current) {
+              detailsRef.current.open = false;
+              detailsRef.current.querySelector("summary")?.focus();
+            }
+          }}
+        />
       </div>
     </details>
   );

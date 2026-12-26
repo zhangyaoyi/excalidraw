@@ -210,7 +210,7 @@ export const WorkspacePalette = ({
       list.push({
         id: `style:${preset.id}`,
         group: "styles",
-        label: `${preset.code} · ${t(preset.labelKey)}`,
+        label: t(preset.labelKey),
         meta: isSelected ? undefined : t(preset.descKey),
         icon: isSelected ? (
           checkIcon
