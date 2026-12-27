@@ -3,6 +3,7 @@ import { t } from "@excalidraw/excalidraw/i18n";
 import { useEffect, useRef, useState } from "react";
 
 import type { Theme } from "@excalidraw/element/types";
+import type { CSSProperties } from "react";
 
 export type WorkspaceStyleId = "studio" | "paper" | "editorial" | "terminal";
 
@@ -30,29 +31,29 @@ export const WORKSPACE_STYLES: WorkspaceStylePreset[] = [
     id: "studio",
     labelKey: "workspace.styleStudio",
     descKey: "workspace.styleStudioDesc",
-    swatchesLight: ["#f7f7f5", "#ffffff", "#141413"],
-    swatchesDark: ["#0e0e0f", "#18181a", "#f2f2ef"],
+    swatchesLight: ["#f2f5fc", "#e7edf9", "#354fbe"],
+    swatchesDark: ["#101725", "#151f33", "#abc0ff"],
   },
   {
     id: "paper",
     labelKey: "workspace.stylePaper",
     descKey: "workspace.stylePaperDesc",
-    swatchesLight: ["#faf6ed", "#fffdf8", "#2a2722"],
-    swatchesDark: ["#161513", "#211f1b", "#f0ece3"],
+    swatchesLight: ["#faf6ed", "#f1ebe0", "#974423"],
+    swatchesDark: ["#151412", "#1b1916", "#f5ad84"],
   },
   {
     id: "editorial",
     labelKey: "workspace.styleEditorial",
     descKey: "workspace.styleEditorialDesc",
-    swatchesLight: ["#fbfbf9", "#f2f0eb", "#2b2926"],
-    swatchesDark: ["#171716", "#22211f", "#e6e3dc"],
+    swatchesLight: ["#f9f9f6", "#edece7", "#323d83"],
+    swatchesDark: ["#151514", "#1b1b19", "#c1c8ff"],
   },
   {
     id: "terminal",
     labelKey: "workspace.styleTerminal",
     descKey: "workspace.styleTerminalDesc",
-    swatchesLight: ["#f1f3ef", "#0b7a5c", "#20382b"],
-    swatchesDark: ["#080b0e", "#22c55e", "#38bdf8"],
+    swatchesLight: ["#f2f4f0", "#e7ebe4", "#0a6e53"],
+    swatchesDark: ["#080b0e", "#0d1217", "#22c55e"],
   },
 ];
 
@@ -112,6 +113,39 @@ export const WorkspaceStyleSwatches = ({
   );
 };
 
+const WorkspaceStylePreview = ({
+  preset,
+  theme,
+}: {
+  preset: WorkspaceStylePreset;
+  theme: Theme;
+}) => {
+  const [background, sidebar, accent] =
+    theme === "dark" ? preset.swatchesDark : preset.swatchesLight;
+
+  return (
+    <span
+      className="workspace-style-preview"
+      data-style={preset.id}
+      aria-hidden="true"
+      style={
+        {
+          "--preview-background": background,
+          "--preview-sidebar": sidebar,
+          "--preview-accent": accent,
+        } as CSSProperties
+      }
+    >
+      <i className="workspace-style-preview-rail" />
+      <span className="workspace-style-preview-stage">
+        <i className="workspace-style-preview-title" />
+        <i className="workspace-style-preview-tile" />
+        <i className="workspace-style-preview-tile" />
+      </span>
+    </span>
+  );
+};
+
 export const WorkspaceStyleOptions = ({
   styleId,
   theme,
@@ -135,7 +169,7 @@ export const WorkspaceStyleOptions = ({
           }`}
           onClick={() => onSelect(preset.id)}
         >
-          <WorkspaceStyleSwatches preset={preset} theme={theme} />
+          <WorkspaceStylePreview preset={preset} theme={theme} />
           <span className="workspace-style-option-text">
             <span className="workspace-style-option-name">
               {t(preset.labelKey)}
