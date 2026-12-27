@@ -56,6 +56,8 @@ export { actionAddToLibrary } from "./actionAddToLibrary";
 export {
   actionAlignTop,
   actionAlignBottom,
+  actionAlignCanvasCenters,
+  actionSetCenterAlignmentDistance,
   actionAlignLeft,
   actionAlignRight,
   actionAlignVerticallyCentered,

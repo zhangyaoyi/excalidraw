@@ -14,6 +14,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -1430,6 +1431,127 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
             "trackEvent": {
               "category": "element",
             },
+          },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 20 20"
+            >
+              <g
+                stroke="currentColor"
+                strokeWidth="1.25"
+              >
+                <path
+                  d="M10 18.333v-2.916"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 11.667V8.333"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 4.583V1.667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M4.792 13.125v.417c0 .92.746 1.666 1.666 1.666h7.084c.92 0 1.666-.746 1.666-1.666v-.417c0-.92-.746-1.667-1.666-1.667H6.458c-.92 0-1.666.746-1.666 1.667ZM6.458 6.458v.417c0 .92.747 1.667 1.667 1.667h3.75c.92 0 1.667-.747 1.667-1.667v-.417c0-.92-.746-1.666-1.667-1.666h-3.75c-.92 0-1.667.746-1.667 1.666Z"
+                />
+              </g>
+            </svg>,
+            "keyTest": [Function],
+            "label": "labels.alignCanvasCenters",
+            "name": "alignCanvasCenters",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
+          {
+            "items": [
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "8",
+                "name": "alignCanvasCentersRange-8",
+                "value": 8,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "12",
+                "name": "alignCanvasCentersRange-12",
+                "value": 12,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "24",
+                "name": "alignCanvasCentersRange-24",
+                "value": 24,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "48",
+                "name": "alignCanvasCentersRange-48",
+                "value": 48,
+              },
+              "separator",
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": [Function],
+                "name": "alignCanvasCentersRange-custom",
+                "value": "custom",
+              },
+            ],
+            "label": [Function],
+            "name": "alignCanvasCentersRange",
           },
           "separator",
           {
@@ -1923,6 +2045,7 @@ exports[`contextMenu element > selecting 'Add to library' in context menu adds e
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -2155,6 +2278,7 @@ exports[`contextMenu element > selecting 'Bring to front' in context menu brings
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -2506,6 +2630,7 @@ exports[`contextMenu element > selecting 'Copy styles' in context menu copies st
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -2738,6 +2863,7 @@ exports[`contextMenu element > selecting 'Send backward' in context menu sends e
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -3081,6 +3207,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -4497,6 +4624,127 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
             "trackEvent": {
               "category": "element",
             },
+          },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 20 20"
+            >
+              <g
+                stroke="currentColor"
+                strokeWidth="1.25"
+              >
+                <path
+                  d="M10 18.333v-2.916"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 11.667V8.333"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 4.583V1.667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M4.792 13.125v.417c0 .92.746 1.666 1.666 1.666h7.084c.92 0 1.666-.746 1.666-1.666v-.417c0-.92-.746-1.667-1.666-1.667H6.458c-.92 0-1.666.746-1.666 1.667ZM6.458 6.458v.417c0 .92.747 1.667 1.667 1.667h3.75c.92 0 1.667-.747 1.667-1.667v-.417c0-.92-.746-1.666-1.667-1.666h-3.75c-.92 0-1.667.746-1.667 1.666Z"
+                />
+              </g>
+            </svg>,
+            "keyTest": [Function],
+            "label": "labels.alignCanvasCenters",
+            "name": "alignCanvasCenters",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
+          {
+            "items": [
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "8",
+                "name": "alignCanvasCentersRange-8",
+                "value": 8,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "12",
+                "name": "alignCanvasCentersRange-12",
+                "value": 12,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "24",
+                "name": "alignCanvasCentersRange-24",
+                "value": 24,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "48",
+                "name": "alignCanvasCentersRange-48",
+                "value": 48,
+              },
+              "separator",
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": [Function],
+                "name": "alignCanvasCentersRange-custom",
+                "value": "custom",
+              },
+            ],
+            "label": [Function],
+            "name": "alignCanvasCentersRange",
           },
           "separator",
           {
@@ -5136,6 +5384,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -6552,6 +6801,127 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
             "trackEvent": {
               "category": "element",
             },
+          },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 20 20"
+            >
+              <g
+                stroke="currentColor"
+                strokeWidth="1.25"
+              >
+                <path
+                  d="M10 18.333v-2.916"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 11.667V8.333"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 4.583V1.667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M4.792 13.125v.417c0 .92.746 1.666 1.666 1.666h7.084c.92 0 1.666-.746 1.666-1.666v-.417c0-.92-.746-1.667-1.666-1.667H6.458c-.92 0-1.666.746-1.666 1.667ZM6.458 6.458v.417c0 .92.747 1.667 1.667 1.667h3.75c.92 0 1.667-.747 1.667-1.667v-.417c0-.92-.746-1.666-1.667-1.666h-3.75c-.92 0-1.667.746-1.667 1.666Z"
+                />
+              </g>
+            </svg>,
+            "keyTest": [Function],
+            "label": "labels.alignCanvasCenters",
+            "name": "alignCanvasCenters",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
+          {
+            "items": [
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "8",
+                "name": "alignCanvasCentersRange-8",
+                "value": 8,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "12",
+                "name": "alignCanvasCentersRange-12",
+                "value": 12,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "24",
+                "name": "alignCanvasCentersRange-24",
+                "value": 24,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "48",
+                "name": "alignCanvasCentersRange-48",
+                "value": 48,
+              },
+              "separator",
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": [Function],
+                "name": "alignCanvasCentersRange-custom",
+                "value": "custom",
+              },
+            ],
+            "label": [Function],
+            "name": "alignCanvasCentersRange",
           },
           "separator",
           {
@@ -7242,6 +7612,7 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -7509,6 +7880,127 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
           "category": "canvas",
         },
         "viewMode": false,
+      },
+      {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          viewBox="0 0 20 20"
+        >
+          <g
+            stroke="currentColor"
+            strokeWidth="1.25"
+          >
+            <path
+              d="M10 18.333v-2.916"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M10 11.667V8.333"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M10 4.583V1.667"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M4.792 13.125v.417c0 .92.746 1.666 1.666 1.666h7.084c.92 0 1.666-.746 1.666-1.666v-.417c0-.92-.746-1.667-1.666-1.667H6.458c-.92 0-1.666.746-1.666 1.667ZM6.458 6.458v.417c0 .92.747 1.667 1.667 1.667h3.75c.92 0 1.667-.747 1.667-1.667v-.417c0-.92-.746-1.666-1.667-1.666h-3.75c-.92 0-1.667.746-1.667 1.666Z"
+            />
+          </g>
+        </svg>,
+        "keyTest": [Function],
+        "label": "labels.alignCanvasCenters",
+        "name": "alignCanvasCenters",
+        "perform": [Function],
+        "predicate": [Function],
+        "trackEvent": {
+          "category": "element",
+        },
+      },
+      {
+        "items": [
+          {
+            "action": {
+              "label": "labels.alignCanvasCentersRange",
+              "name": "setCenterAlignmentDistance",
+              "perform": [Function],
+              "trackEvent": {
+                "category": "canvas",
+              },
+            },
+            "checked": [Function],
+            "label": "8",
+            "name": "alignCanvasCentersRange-8",
+            "value": 8,
+          },
+          {
+            "action": {
+              "label": "labels.alignCanvasCentersRange",
+              "name": "setCenterAlignmentDistance",
+              "perform": [Function],
+              "trackEvent": {
+                "category": "canvas",
+              },
+            },
+            "checked": [Function],
+            "label": "12",
+            "name": "alignCanvasCentersRange-12",
+            "value": 12,
+          },
+          {
+            "action": {
+              "label": "labels.alignCanvasCentersRange",
+              "name": "setCenterAlignmentDistance",
+              "perform": [Function],
+              "trackEvent": {
+                "category": "canvas",
+              },
+            },
+            "checked": [Function],
+            "label": "24",
+            "name": "alignCanvasCentersRange-24",
+            "value": 24,
+          },
+          {
+            "action": {
+              "label": "labels.alignCanvasCentersRange",
+              "name": "setCenterAlignmentDistance",
+              "perform": [Function],
+              "trackEvent": {
+                "category": "canvas",
+              },
+            },
+            "checked": [Function],
+            "label": "48",
+            "name": "alignCanvasCentersRange-48",
+            "value": 48,
+          },
+          "separator",
+          {
+            "action": {
+              "label": "labels.alignCanvasCentersRange",
+              "name": "setCenterAlignmentDistance",
+              "perform": [Function],
+              "trackEvent": {
+                "category": "canvas",
+              },
+            },
+            "checked": [Function],
+            "label": [Function],
+            "name": "alignCanvasCentersRange-custom",
+            "value": "custom",
+          },
+        ],
+        "label": [Function],
+        "name": "alignCanvasCentersRange",
       },
       {
         "icon": <svg
@@ -8102,6 +8594,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -9518,6 +10011,127 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
             "trackEvent": {
               "category": "element",
             },
+          },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 20 20"
+            >
+              <g
+                stroke="currentColor"
+                strokeWidth="1.25"
+              >
+                <path
+                  d="M10 18.333v-2.916"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 11.667V8.333"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 4.583V1.667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M4.792 13.125v.417c0 .92.746 1.666 1.666 1.666h7.084c.92 0 1.666-.746 1.666-1.666v-.417c0-.92-.746-1.667-1.666-1.667H6.458c-.92 0-1.666.746-1.666 1.667ZM6.458 6.458v.417c0 .92.747 1.667 1.667 1.667h3.75c.92 0 1.667-.747 1.667-1.667v-.417c0-.92-.746-1.666-1.667-1.666h-3.75c-.92 0-1.667.746-1.667 1.666Z"
+                />
+              </g>
+            </svg>,
+            "keyTest": [Function],
+            "label": "labels.alignCanvasCenters",
+            "name": "alignCanvasCenters",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
+          {
+            "items": [
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "8",
+                "name": "alignCanvasCentersRange-8",
+                "value": 8,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "12",
+                "name": "alignCanvasCentersRange-12",
+                "value": 12,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "24",
+                "name": "alignCanvasCentersRange-24",
+                "value": 24,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "48",
+                "name": "alignCanvasCentersRange-48",
+                "value": 48,
+              },
+              "separator",
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": [Function],
+                "name": "alignCanvasCentersRange-custom",
+                "value": "custom",
+              },
+            ],
+            "label": [Function],
+            "name": "alignCanvasCentersRange",
           },
           "separator",
           {
@@ -9927,6 +10541,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
   "bindMode": "orbit",
   "bindingPreference": "enabled",
   "boxSelectionMode": "contain",
+  "centerAlignmentDistance": 24,
   "collaborators": Map {},
   "colorTopPicks": {
     "bucketFill": null,
@@ -11343,6 +11958,127 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
             "trackEvent": {
               "category": "element",
             },
+          },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 20 20"
+            >
+              <g
+                stroke="currentColor"
+                strokeWidth="1.25"
+              >
+                <path
+                  d="M10 18.333v-2.916"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 11.667V8.333"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 4.583V1.667"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M4.792 13.125v.417c0 .92.746 1.666 1.666 1.666h7.084c.92 0 1.666-.746 1.666-1.666v-.417c0-.92-.746-1.667-1.666-1.667H6.458c-.92 0-1.666.746-1.666 1.667ZM6.458 6.458v.417c0 .92.747 1.667 1.667 1.667h3.75c.92 0 1.667-.747 1.667-1.667v-.417c0-.92-.746-1.666-1.667-1.666h-3.75c-.92 0-1.667.746-1.667 1.666Z"
+                />
+              </g>
+            </svg>,
+            "keyTest": [Function],
+            "label": "labels.alignCanvasCenters",
+            "name": "alignCanvasCenters",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
+          {
+            "items": [
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "8",
+                "name": "alignCanvasCentersRange-8",
+                "value": 8,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "12",
+                "name": "alignCanvasCentersRange-12",
+                "value": 12,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "24",
+                "name": "alignCanvasCentersRange-24",
+                "value": 24,
+              },
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": "48",
+                "name": "alignCanvasCentersRange-48",
+                "value": 48,
+              },
+              "separator",
+              {
+                "action": {
+                  "label": "labels.alignCanvasCentersRange",
+                  "name": "setCenterAlignmentDistance",
+                  "perform": [Function],
+                  "trackEvent": {
+                    "category": "canvas",
+                  },
+                },
+                "checked": [Function],
+                "label": [Function],
+                "name": "alignCanvasCentersRange-custom",
+                "value": "custom",
+              },
+            ],
+            "label": [Function],
+            "name": "alignCanvasCentersRange",
           },
           "separator",
           {

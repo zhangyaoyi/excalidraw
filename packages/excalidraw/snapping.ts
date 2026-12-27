@@ -38,7 +38,7 @@ import type {
   KeyboardModifiersObject,
 } from "./types";
 
-const SNAP_DISTANCE = 8;
+const SNAP_DISTANCE = 12;
 
 // do not comput more gaps per axis than this limit
 // TODO increase or remove once we optimize

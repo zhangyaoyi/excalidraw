@@ -1,4 +1,5 @@
 import {
+  CENTER_ALIGNMENT_DISTANCE_PRESETS,
   POINTER_BUTTON,
   TOUCH_CTX_MENU_TIMEOUT,
   viewportCoordsToSceneCoords,
@@ -7,6 +8,7 @@ import {
 import {
   actionAddToLibrary,
   actionAlignBottom,
+  actionAlignCanvasCenters,
   actionAlignHorizontallyCentered,
   actionAlignLeft,
   actionAlignRight,
@@ -28,6 +30,7 @@ import {
   actionLink,
   actionPasteStyles,
   actionSelectAll,
+  actionSetCenterAlignmentDistance,
   actionSendBackward,
   actionSendToBack,
   actionToggleArrowBinding,
@@ -59,12 +62,49 @@ import {
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { trackEvent } from "../analytics";
+import { t } from "../i18n";
 
 import { ContextMenu, CONTEXT_MENU_SEPARATOR } from "./ContextMenu";
 import { arrangeIcon } from "./icons";
 
 import type App from "./App";
-import type { ContextMenuItems } from "./ContextMenu";
+import type { UIAppState } from "../types";
+import type { ContextMenuItems, ContextMenuSubmenu } from "./ContextMenu";
+
+const isPresetAlignmentDistance = (distance: number) =>
+  CENTER_ALIGNMENT_DISTANCE_PRESETS.some((preset) => preset === distance);
+
+const alignCanvasCentersRangeSubmenu: ContextMenuSubmenu = {
+  name: "alignCanvasCentersRange",
+  label: (appState) =>
+    t("labels.alignCanvasCentersRange", {
+      distance: appState.centerAlignmentDistance,
+    }),
+  items: [
+    ...CENTER_ALIGNMENT_DISTANCE_PRESETS.map((distance) => ({
+      name: `alignCanvasCentersRange-${distance}`,
+      label: String(distance),
+      checked: (appState: Readonly<UIAppState>) =>
+        appState.centerAlignmentDistance === distance,
+      action: actionSetCenterAlignmentDistance,
+      value: distance,
+    })),
+    CONTEXT_MENU_SEPARATOR,
+    {
+      name: "alignCanvasCentersRange-custom",
+      label: (appState: Readonly<UIAppState>) =>
+        isPresetAlignmentDistance(appState.centerAlignmentDistance)
+          ? t("labels.alignCanvasCentersRangeCustom")
+          : t("labels.alignCanvasCentersRangeCustomValue", {
+              distance: appState.centerAlignmentDistance,
+            }),
+      checked: (appState: Readonly<UIAppState>) =>
+        !isPresetAlignmentDistance(appState.centerAlignmentDistance),
+      action: actionSetCenterAlignmentDistance,
+      value: "custom",
+    },
+  ],
+};
 
 type AppContextMenuDependencies = {
   getContainer: () => HTMLDivElement | null;
@@ -243,6 +283,8 @@ export class AppContextMenu {
         copyText,
         CONTEXT_MENU_SEPARATOR,
         actionSelectAll,
+        actionAlignCanvasCenters,
+        alignCanvasCentersRangeSubmenu,
         actionUnlockAllElements,
         CONTEXT_MENU_SEPARATOR,
         actionToggleGridMode,
@@ -319,6 +361,8 @@ export class AppContextMenu {
           CONTEXT_MENU_SEPARATOR,
           distributeHorizontally,
           distributeVertically,
+          actionAlignCanvasCenters,
+          alignCanvasCentersRangeSubmenu,
           CONTEXT_MENU_SEPARATOR,
           actionFlipHorizontal,
           actionFlipVertical,

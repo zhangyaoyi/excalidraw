@@ -12,6 +12,7 @@ import type {
 import { Excalidraw } from "../index";
 import * as InteractiveCanvas from "../renderer/interactiveScene";
 import * as StaticScene from "../renderer/staticScene";
+import { getNormalizedZoom } from "../scene";
 
 import { API } from "./helpers/api";
 import { UI, Pointer, Keyboard } from "./helpers/ui";
@@ -93,6 +94,43 @@ describe("move element", () => {
     });
 
     expect(API.getElement(rectangle)).toMatchObject({ x: 40, y: 0 });
+  });
+
+  it.each([1, 2])("snaps within 12 screen pixels at %sx zoom", async (zoom) => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 800,
+      height: 600,
+      objectsSnapModeEnabled: true,
+      zoom: { value: getNormalizedZoom(zoom) },
+    });
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 30,
+      y: 40,
+      width: 100,
+      height: 40,
+    });
+    const reference = API.createElement({
+      type: "rectangle",
+      x: 150,
+      y: 140,
+      width: 100,
+      height: 60,
+    });
+    API.setElements([rectangle, reference]);
+    API.setSelectedElements([rectangle]);
+
+    const mouse = new Pointer("mouse");
+    mouse.downAt(60 * zoom, 40 * zoom);
+    mouse.moveTo(180 * zoom - 13, 40 * zoom);
+    expect(API.getElement(rectangle).x).toBe(150 - 13 / zoom);
+    expect(h.state.snapLines).toEqual([]);
+
+    mouse.moveTo(180 * zoom - 12, 40 * zoom);
+    expect(API.getElement(rectangle).x).toBe(150);
+    expect(h.state.snapLines.length).toBeGreaterThan(0);
+    mouse.up();
   });
 
   it("rectangles with binding arrow", async () => {

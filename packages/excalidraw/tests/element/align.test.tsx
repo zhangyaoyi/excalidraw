@@ -1,4 +1,5 @@
-import { KEYS } from "@excalidraw/common";
+import { CODES, KEYS } from "@excalidraw/common";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import {
   actionAlignVerticallyCentered,
@@ -6,14 +7,22 @@ import {
   actionGroup,
   actionAlignTop,
   actionAlignBottom,
+  actionAlignCanvasCenters,
   actionAlignLeft,
 } from "../../actions/index";
+import { restoreAppState } from "../../data/restore";
 import { defaultLang, setLanguage } from "../../i18n";
 import { Excalidraw } from "../../index";
 
 import { API } from "../helpers/api";
 import { UI, Pointer, Keyboard } from "../helpers/ui";
-import { act, unmountComponent, render } from "../test-utils";
+import {
+  act,
+  fireEvent,
+  unmountComponent,
+  render,
+  within,
+} from "../test-utils";
 
 const mouse = new Pointer("mouse");
 
@@ -712,5 +721,265 @@ describe("aligning", () => {
 
     expect(API.getElement(boundText).x).toEqual(20);
     expect(API.getElement(boundText).y).toEqual(140);
+  });
+});
+
+describe("aligning the canvas by centers", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  it("aligns nearby centers on each axis from the canvas menu, and supports undo and the shortcut", () => {
+    const first = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 40,
+      height: 40,
+    });
+    const right = API.createElement({
+      type: "diamond",
+      x: 230,
+      y: 124,
+      width: 40,
+      height: 40,
+    });
+    const below = API.createElement({
+      type: "ellipse",
+      x: 120,
+      y: 260,
+      width: 40,
+      height: 40,
+    });
+    const far = API.createElement({
+      type: "rectangle",
+      x: 125,
+      y: 365,
+      width: 40,
+      height: 40,
+    });
+    API.updateScene({
+      elements: [first, right, below, far],
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+
+    mouse.rightClickAt(700, 500);
+    const item = within(UI.queryContextMenu()!).getByTestId(
+      "alignCanvasCenters",
+    );
+    expect(item).toHaveTextContent("Ctrl+Shift+A");
+    fireEvent.click(item);
+    expect(API.getElement(right)).toMatchObject({ x: 230, y: 100 });
+    expect(API.getElement(below)).toMatchObject({ x: 100, y: 260 });
+    expect(API.getElement(far)).toMatchObject({ x: 125, y: 365 });
+
+    Keyboard.undo();
+    expect(API.getElement(right).y).toBe(124);
+    expect(API.getElement(below).x).toBe(120);
+
+    Keyboard.withModifierKeys({ ctrl: true, shift: true }, () =>
+      Keyboard.codePress(CODES.A),
+    );
+    expect(API.getElement(right).y).toBe(100);
+    expect(API.getElement(below).x).toBe(100);
+  });
+
+  it("moves groups and frames as units and preserves locked elements", () => {
+    const anchor = API.createElement({
+      type: "rectangle",
+      x: 40,
+      y: 20,
+      width: 120,
+      height: 80,
+    });
+    const frame = API.createElement({
+      type: "frame",
+      x: 48,
+      y: 180,
+      width: 120,
+      height: 100,
+    });
+    const child = API.createElement({
+      type: "rectangle",
+      x: 60,
+      y: 197,
+      width: 30,
+      height: 20,
+      frameId: frame.id,
+    });
+    const groupLeft = API.createElement({
+      type: "rectangle",
+      x: 46,
+      y: 300,
+      width: 40,
+      height: 60,
+      groupIds: ["group"],
+    });
+    const groupRight = API.createElement({
+      type: "rectangle",
+      x: 126,
+      y: 310,
+      width: 40,
+      height: 40,
+      groupIds: ["group"],
+    });
+    const locked = API.createElement({
+      type: "rectangle",
+      x: 50,
+      y: 450,
+      width: 120,
+      height: 80,
+      locked: true,
+    });
+    API.setElements([anchor, child, frame, groupLeft, groupRight, locked]);
+
+    API.executeAction(actionAlignCanvasCenters);
+    expect(API.getElement(frame)).toMatchObject({ x: 40, y: 180 });
+    expect(API.getElement(child)).toMatchObject({
+      x: 52,
+      y: 197,
+      frameId: frame.id,
+    });
+    expect(API.getElement(groupLeft)).toMatchObject({ x: 40, y: 300 });
+    expect(API.getElement(groupRight)).toMatchObject({ x: 120, y: 310 });
+    expect(API.getElement(locked)).toMatchObject({ x: 50, y: 450 });
+  });
+
+  it("changes the canvas center alignment range from the context menu submenu and custom dialog", async () => {
+    const first = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 40,
+      height: 40,
+    });
+    const second = API.createElement({
+      type: "rectangle",
+      x: 240,
+      y: 120,
+      width: 40,
+      height: 40,
+    });
+    API.updateScene({
+      elements: [first, second],
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+
+    const openRangeSubmenu = () => {
+      mouse.rightClickAt(700, 500);
+      const trigger = within(UI.queryContextMenu()!).getByTestId(
+        "alignCanvasCentersRange",
+      );
+      fireEvent.pointerMove(trigger);
+      fireEvent.keyDown(trigger, { key: "ArrowRight" });
+      return trigger;
+    };
+
+    const { h } = window;
+    expect(h.state.centerAlignmentDistance).toBe(24);
+    const initialTrigger = openRangeSubmenu();
+    expect(initialTrigger).toHaveTextContent("Auto-align range (24)");
+
+    // Select preset 12: gap of 20 should no longer align
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="alignCanvasCentersRange-12"]',
+      ) as HTMLElement,
+    );
+    expect(h.state.centerAlignmentDistance).toBe(12);
+    API.executeAction(actionAlignCanvasCenters);
+    expect(API.getElement(second).y).toBe(120);
+
+    // Select preset 48: gap of 20 should align
+    const updatedTrigger = openRangeSubmenu();
+    expect(updatedTrigger).toHaveTextContent("Auto-align range (12)");
+    expect(
+      document.querySelector(
+        '[data-testid="alignCanvasCentersRange-12"] .dropdown-menu-item__badge svg',
+      ),
+    ).not.toBeNull();
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="alignCanvasCentersRange-48"]',
+      ) as HTMLElement,
+    );
+    expect(h.state.centerAlignmentDistance).toBe(48);
+    API.executeAction(actionAlignCanvasCenters);
+    expect(API.getElement(second).y).toBe(100);
+
+    // Custom dialog: cancel keeps value
+    openRangeSubmenu();
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="alignCanvasCentersRange-custom"]',
+      ) as HTMLElement,
+    );
+    const cancelDialog = document.querySelector(
+      '[data-testid="center-alignment-range-dialog"]',
+    ) as HTMLElement;
+    expect(cancelDialog).not.toBeNull();
+    fireEvent.click(
+      within(cancelDialog).getByTestId("center-alignment-range-cancel"),
+    );
+    expect(
+      document.querySelector('[data-testid="center-alignment-range-dialog"]'),
+    ).toBeNull();
+    expect(h.state.centerAlignmentDistance).toBe(48);
+
+    // Custom dialog: invalid value shows inline error and keeps value
+    openRangeSubmenu();
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="alignCanvasCentersRange-custom"]',
+      ) as HTMLElement,
+    );
+    const errorDialog = document.querySelector(
+      '[data-testid="center-alignment-range-dialog"]',
+    ) as HTMLElement;
+    const errorInput = within(errorDialog).getByTestId(
+      "center-alignment-range-input",
+    );
+    fireEvent.change(errorInput, { target: { value: "0" } });
+    fireEvent.click(
+      within(errorDialog).getByTestId("center-alignment-range-save"),
+    );
+    expect(
+      within(errorDialog).getByTestId("center-alignment-range-error"),
+    ).toHaveTextContent("Enter a number greater than 0.");
+    expect(h.state.centerAlignmentDistance).toBe(48);
+
+    // Custom dialog: valid value updates distance and submenu label
+    fireEvent.change(errorInput, { target: { value: "30" } });
+    fireEvent.click(
+      within(errorDialog).getByTestId("center-alignment-range-save"),
+    );
+    expect(
+      document.querySelector('[data-testid="center-alignment-range-dialog"]'),
+    ).toBeNull();
+    expect(h.state.centerAlignmentDistance).toBe(30);
+    const customTrigger = openRangeSubmenu();
+    expect(customTrigger).toHaveTextContent("Auto-align range (30)");
+    expect(
+      document.querySelector('[data-testid="alignCanvasCentersRange-custom"]'),
+    ).toHaveTextContent("Custom (30)…");
+    expect(
+      document.querySelector(
+        '[data-testid="alignCanvasCentersRange-custom"] .dropdown-menu-item__badge svg',
+      ),
+    ).not.toBeNull();
+
+    // Restore falls back to default on invalid persisted values
+    expect(
+      restoreAppState({ centerAlignmentDistance: -5 }, null)
+        .centerAlignmentDistance,
+    ).toBe(24);
+    expect(
+      restoreAppState({ centerAlignmentDistance: Number.NaN }, null)
+        .centerAlignmentDistance,
+    ).toBe(24);
+    expect(
+      restoreAppState({ centerAlignmentDistance: 36 }, null)
+        .centerAlignmentDistance,
+    ).toBe(36);
   });
 });

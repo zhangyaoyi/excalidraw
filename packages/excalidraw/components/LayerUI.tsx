@@ -65,6 +65,7 @@ import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
+import { CenterAlignmentRangeDialog } from "./CenterAlignmentRangeDialog";
 import ElementLinkDialog from "./ElementLinkDialog";
 import { ErrorDialog } from "./ErrorDialog";
 import { EyeDropper, activeEyeDropperAtom } from "./EyeDropper";
@@ -898,6 +899,10 @@ const LayerUI = ({
         />
       )}
       <ActiveConfirmDialog />
+      {defaultUIEnabled &&
+        appState.openDialog?.name === "customCenterAlignmentRange" && (
+          <CenterAlignmentRangeDialog app={app} appState={appState} />
+        )}
       {defaultUIEnabled && appState.openDialog?.name === "elementLinkSelector" && (
         <ElementLinkDialog
           sourceElementId={appState.openDialog.sourceElementId}

@@ -111,6 +111,8 @@ export type ActionName =
   | "changeRoundness"
   | "alignTop"
   | "alignBottom"
+  | "alignCanvasCenters"
+  | "setCenterAlignmentDistance"
   | "alignLeft"
   | "alignRight"
   | "alignVerticallyCentered"

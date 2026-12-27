@@ -1,6 +1,8 @@
+import { DEFAULT_CENTER_ALIGNMENT_DISTANCE } from "@excalidraw/common";
 import {
   getNonDeletedElements,
   isInitializedImageElement,
+  parseCenterAlignmentDistance,
 } from "@excalidraw/element";
 import { Excalidraw, MainMenu, serializeAsJSON } from "@excalidraw/excalidraw";
 import { t } from "@excalidraw/excalidraw/i18n";
@@ -41,6 +43,25 @@ import type {
 import type { SaveStatus } from "../../data/workspace/save";
 
 const TRANSIENT_STATUS_DELAY_MS = 2500;
+const OBJECT_SNAP_STORAGE_KEY = "excalidraw-workspace-object-snap";
+const CENTER_ALIGNMENT_DISTANCE_STORAGE_KEY =
+  "excalidraw-workspace-center-alignment-distance";
+
+const readStorage = (ownerWindow: Window, key: string): string | null => {
+  try {
+    return ownerWindow.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+const writeStorage = (ownerWindow: Window, key: string, value: string) => {
+  try {
+    ownerWindow.localStorage.setItem(key, value);
+  } catch {
+    // The setting still applies while this editor is open.
+  }
+};
 
 export function downloadScene(
   ownerWindow: Window,
@@ -116,6 +137,29 @@ export const WorkspaceEditor = ({
   onQuickOpen,
   onOpenTrash,
 }: Props) => {
+  const [editorInitialData] = useState(() => {
+    const objectsSnapModeEnabled =
+      readStorage(ownerWindow, OBJECT_SNAP_STORAGE_KEY) === "true";
+    const centerAlignmentDistance =
+      parseCenterAlignmentDistance(
+        readStorage(ownerWindow, CENTER_ALIGNMENT_DISTANCE_STORAGE_KEY) ?? "",
+      ) ?? DEFAULT_CENTER_ALIGNMENT_DISTANCE;
+    return {
+      ...initialData,
+      appState: {
+        ...initialData.appState,
+        objectsSnapModeEnabled:
+          !initialData.appState?.gridModeEnabled && objectsSnapModeEnabled,
+        centerAlignmentDistance,
+      },
+    };
+  });
+  const lastObjectsSnapMode = useRef(
+    editorInitialData.appState.objectsSnapModeEnabled,
+  );
+  const lastCenterAlignmentDistance = useRef(
+    editorInitialData.appState.centerAlignmentDistance,
+  );
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [displayStatus, setDisplayStatus] = useState<SaveStatus>("saved");
   const statusRef = useRef<SaveStatus>("saved");
@@ -479,7 +523,7 @@ export const WorkspaceEditor = ({
           onThemeChange={(next) =>
             onThemeChange(next === "dark" ? "dark" : "light")
           }
-          initialData={initialData}
+          initialData={editorInitialData}
           UIOptions={{
             canvasActions: { loadScene: false, saveToActiveFile: false },
           }}
@@ -487,6 +531,32 @@ export const WorkspaceEditor = ({
           renderTopRightUI={renderTopRight}
           onSceneFileDrop={(file, scene) => onImport(file.name, scene)}
           onChange={(elements, appState, files) => {
+            if (!appState.isLoading) {
+              if (
+                appState.objectsSnapModeEnabled !== lastObjectsSnapMode.current
+              ) {
+                lastObjectsSnapMode.current = appState.objectsSnapModeEnabled;
+                if (!appState.gridModeEnabled) {
+                  writeStorage(
+                    ownerWindow,
+                    OBJECT_SNAP_STORAGE_KEY,
+                    String(appState.objectsSnapModeEnabled),
+                  );
+                }
+              }
+              if (
+                appState.centerAlignmentDistance !==
+                lastCenterAlignmentDistance.current
+              ) {
+                lastCenterAlignmentDistance.current =
+                  appState.centerAlignmentDistance;
+                writeStorage(
+                  ownerWindow,
+                  CENTER_ALIGNMENT_DISTANCE_STORAGE_KEY,
+                  String(appState.centerAlignmentDistance),
+                );
+              }
+            }
             const scene = getNonDeletedElements(elements);
             const imageFiles = scene
               .filter(isInitializedImageElement)
@@ -537,6 +607,7 @@ export const WorkspaceEditor = ({
             <MainMenu.Separator />
             <MainMenu.DefaultItems.Export />
             <MainMenu.DefaultItems.SaveAsImage />
+            <MainMenu.DefaultItems.Preferences.ToggleSnapMode />
             <MainMenu.DefaultItems.ToggleTheme allowSystemTheme={false} />
             <MainMenu.DefaultItems.Help />
           </MainMenu>

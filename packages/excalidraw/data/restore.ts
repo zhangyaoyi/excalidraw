@@ -39,6 +39,7 @@ import {
 import {
   calculateFixedPointForNonElbowArrowBinding,
   getNonDeletedElements,
+  normalizeCenterAlignmentDistance,
   normalizeArrowhead,
   isPointInElement,
   isValidPolygon,
@@ -1421,6 +1422,9 @@ export const restoreAppState = (
     ),
     gridStep: getNormalizedGridStep(
       isFiniteNumber(appState.gridStep) ? appState.gridStep : DEFAULT_GRID_STEP,
+    ),
+    centerAlignmentDistance: normalizeCenterAlignmentDistance(
+      nextAppState.centerAlignmentDistance,
     ),
     currentItemStickynoteStrokeColor: normalizeStickyNoteStrokeColor(
       nextAppState.currentItemStickynoteStrokeColor,

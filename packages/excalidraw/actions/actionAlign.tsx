@@ -4,9 +4,9 @@ import { isFrameLikeElement } from "@excalidraw/element";
 
 import { updateFrameMembershipOfSelectedElements } from "@excalidraw/element";
 
-import { KEYS, arrayToMap } from "@excalidraw/common";
+import { CODES, KEYS, arrayToMap } from "@excalidraw/common";
 
-import { alignElements } from "@excalidraw/element";
+import { alignCanvasCenters, alignElements } from "@excalidraw/element";
 
 import { getSelectedElementsByGroup } from "@excalidraw/element";
 
@@ -76,6 +76,73 @@ const alignSelectedElements = (
     app,
   );
 };
+
+export const actionAlignCanvasCenters = register({
+  name: "alignCanvasCenters",
+  label: "labels.alignCanvasCenters",
+  icon: CenterHorizontallyIcon,
+  trackEvent: { category: "element" },
+  predicate: (elements) =>
+    elements.filter((element) => !element.isDeleted).length > 1,
+  keyTest: (event, appState) =>
+    event[KEYS.CTRL_OR_CMD] &&
+    event.shiftKey &&
+    !event.altKey &&
+    !event.repeat &&
+    event.code === CODES.A &&
+    !appState.selectedElementsAreBeingDragged &&
+    !appState.isResizing &&
+    !appState.isRotating,
+  perform: (_elements, appState, _, app) => {
+    if (
+      !alignCanvasCenters(
+        app.scene,
+        app.renderEnvironment,
+        appState.centerAlignmentDistance,
+      )
+    ) {
+      return false;
+    }
+    return {
+      elements: app.scene.getElementsIncludingDeleted(),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    };
+  },
+});
+
+export const actionSetCenterAlignmentDistance = register<number | "custom">({
+  name: "setCenterAlignmentDistance",
+  label: "labels.alignCanvasCentersRange",
+  trackEvent: { category: "canvas" },
+  perform: (_elements, appState, value) => {
+    if (value === "custom") {
+      return {
+        appState: {
+          ...appState,
+          openDialog: { name: "customCenterAlignmentRange" },
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      };
+    }
+
+    if (
+      typeof value !== "number" ||
+      !Number.isFinite(value) ||
+      value <= 0 ||
+      value === appState.centerAlignmentDistance
+    ) {
+      return false;
+    }
+
+    return {
+      appState: {
+        ...appState,
+        centerAlignmentDistance: value,
+      },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
 
 export const actionAlignTop = register({
   name: "alignTop",

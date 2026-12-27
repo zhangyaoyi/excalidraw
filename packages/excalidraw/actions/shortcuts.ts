@@ -52,6 +52,7 @@ export type ShortcutName =
       | "autoResize"
       | "alignTop"
       | "alignBottom"
+      | "alignCanvasCenters"
       | "alignLeft"
       | "alignRight"
       | "distributeHorizontally"
@@ -108,6 +109,7 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   flipVertical: [getShortcutKey("Shift+V")],
   alignTop: [getShortcutKey("CtrlOrCmd+Shift+Up")],
   alignBottom: [getShortcutKey("CtrlOrCmd+Shift+Down")],
+  alignCanvasCenters: [getShortcutKey("CtrlOrCmd+Shift+A")],
   alignLeft: [getShortcutKey("CtrlOrCmd+Shift+Left")],
   alignRight: [getShortcutKey("CtrlOrCmd+Shift+Right")],
   distributeHorizontally: [getShortcutKey("Alt+H")],
