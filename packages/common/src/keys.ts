@@ -20,6 +20,7 @@ export const CODES = {
   A: "KeyA",
   C: "KeyC",
   D: "KeyD",
+  F: "KeyF",
   H: "KeyH",
   V: "KeyV",
   Z: "KeyZ",

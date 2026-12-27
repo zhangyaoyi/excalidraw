@@ -50,6 +50,7 @@ export type ShortcutName =
       | "wrapSelectionInFrame"
       | "toggleWrap"
       | "autoResize"
+      | "fitContainerToText"
       | "alignTop"
       | "alignBottom"
       | "alignCanvasCenters"
@@ -130,6 +131,7 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   wrapSelectionInFrame: [],
   toggleWrap: [getShortcutKey("W")],
   autoResize: [getShortcutKey("Alt+W")],
+  fitContainerToText: [getShortcutKey("Shift+Alt+F")],
   toolLock: [getShortcutKey("Q")],
 };
 

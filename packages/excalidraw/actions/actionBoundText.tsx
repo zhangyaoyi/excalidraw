@@ -1,15 +1,27 @@
 import {
   BOUND_TEXT_PADDING,
+  CODES,
+  KEYS,
   ROUNDNESS,
+  STICKY_NOTE_BODY_INSET_Y,
+  STICKY_NOTE_MIN_SIZE,
+  STICKY_NOTE_PADDING,
   TEXT_ALIGN,
   VERTICAL_ALIGN,
   arrayToMap,
+  getFontString,
   isTransparent,
 } from "@excalidraw/common";
 import {
+  containerGrowsWithBoundText,
+  getContainerElement,
   getOriginalContainerHeightFromCache,
+  getTextAnchorRatios,
   isBoundToContainer,
+  isNonDeletedElement,
+  measureText,
   resetOriginalContainerCache,
+  updateBoundElements,
   updateOriginalContainerCache,
 } from "@excalidraw/element";
 
@@ -40,7 +52,10 @@ import { newElement } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
+import { pointFrom, pointRotateRads } from "@excalidraw/math";
+
 import type {
+  ElementsMap,
   ExcalidrawElement,
   ExcalidrawLinearElement,
   ExcalidrawTextContainer,
@@ -52,12 +67,16 @@ import type {
 
 import type { Mutable } from "@excalidraw/common/utility-types";
 
-import type { Radians } from "@excalidraw/math";
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import { getDefaultAppState } from "../appState";
 import { getSelectionStateForElements } from "../components/App.selection";
 
-import { textInContainerIcon, unbindTextIcon } from "../components/icons";
+import {
+  textAutoResizeIcon,
+  textInContainerIcon,
+  unbindTextIcon,
+} from "../components/icons";
 
 import { register } from "./register";
 
@@ -456,3 +475,229 @@ export const wrapTextsInContainers = (
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   };
 };
+
+const getFitContainerTargets = (
+  selectedElements: readonly NonDeletedExcalidrawElement[],
+  elementsMap: ElementsMap,
+) => {
+  const candidates =
+    selectedElements.length > 0 ? selectedElements : elementsMap.values();
+  const targets: {
+    container: NonDeleted<ExcalidrawTextContainer>;
+    textElement: NonDeleted<ExcalidrawTextElementWithContainer>;
+  }[] = [];
+  const seenContainerIds = new Set<ExcalidrawElement["id"]>();
+
+  for (const element of candidates) {
+    if (!isNonDeletedElement(element)) {
+      continue;
+    }
+
+    let container: NonDeleted<ExcalidrawElement> | null = null;
+    let textElement: NonDeleted<ExcalidrawTextElementWithContainer> | null =
+      null;
+
+    if (isBoundToContainer(element)) {
+      const candidate = getContainerElement(element, elementsMap);
+      if (candidate && isNonDeletedElement(candidate)) {
+        container = candidate;
+        textElement = element as NonDeleted<ExcalidrawTextElementWithContainer>;
+      }
+    } else if (isTextBindableContainer(element)) {
+      container = element;
+      textElement = getBoundTextElement(element, elementsMap);
+    }
+
+    if (
+      !container ||
+      !textElement ||
+      seenContainerIds.has(container.id) ||
+      container.locked ||
+      textElement.locked ||
+      !isTextBindableContainer(container) ||
+      !containerGrowsWithBoundText(container) ||
+      !textElement.originalText.trim()
+    ) {
+      continue;
+    }
+
+    seenContainerIds.add(container.id);
+    targets.push({ container, textElement });
+  }
+
+  return targets;
+};
+
+const hasFitContainerTargets = (
+  appState: Readonly<AppState>,
+  app: AppClassProperties,
+) =>
+  getFitContainerTargets(
+    app.scene.getSelectedElements(appState),
+    app.scene.getNonDeletedElementsMap(),
+  ).length > 0;
+
+/** Keeps the chosen normalized anchor point fixed on canvas when resizing. */
+const getResizedContainerPosition = (
+  container: Pick<ExcalidrawElement, "x" | "y" | "width" | "height" | "angle">,
+  nextWidth: number,
+  nextHeight: number,
+  anchor: { x: number; y: number },
+) => {
+  const getAnchorOffset = (width: number, height: number) =>
+    pointRotateRads(
+      pointFrom<GlobalPoint>(
+        width * (anchor.x - 0.5),
+        height * (anchor.y - 0.5),
+      ),
+      pointFrom<GlobalPoint>(0, 0),
+      container.angle,
+    );
+  const [offsetX, offsetY] = getAnchorOffset(container.width, container.height);
+  const [nextOffsetX, nextOffsetY] = getAnchorOffset(nextWidth, nextHeight);
+  return {
+    x: container.x + (container.width - nextWidth) / 2 + offsetX - nextOffsetX,
+    y:
+      container.y + (container.height - nextHeight) / 2 + offsetY - nextOffsetY,
+  };
+};
+
+/**
+ * Resizes each target container to fit its unwrapped bound text (keeping
+ * explicit line breaks in `originalText`), re-aligns its text, and updates any
+ * arrows bound to the container. Returns whether anything changed.
+ */
+export const fitContainersToBoundText = (
+  selectedElements: readonly NonDeletedExcalidrawElement[],
+  app: AppClassProperties,
+): boolean => {
+  const { scene, renderEnvironment } = app;
+  const targets = getFitContainerTargets(
+    selectedElements,
+    scene.getNonDeletedElementsMap(),
+  );
+  let didUpdate = false;
+
+  for (const { container, textElement } of targets) {
+    const isSticky = isStickyNoteElement(container);
+    const stickyBaseFontSize = isSticky
+      ? normalizeStickyNoteFontSize(
+          textElement.baseFontSize ?? textElement.fontSize,
+        )
+      : null;
+    const font = getFontString(
+      stickyBaseFontSize !== null
+        ? { fontFamily: textElement.fontFamily, fontSize: stickyBaseFontSize }
+        : textElement,
+    );
+    const metrics = measureText(
+      textElement.originalText,
+      font,
+      textElement.lineHeight,
+      renderEnvironment,
+    );
+    const nextWidth = isSticky
+      ? Math.max(
+          Math.ceil(metrics.width) + STICKY_NOTE_PADDING * 2,
+          STICKY_NOTE_MIN_SIZE,
+        )
+      : computeContainerDimensionForBoundText(metrics.width, container.type);
+    const nextHeight = isSticky
+      ? Math.max(
+          Math.ceil(metrics.height) + STICKY_NOTE_BODY_INSET_Y,
+          STICKY_NOTE_MIN_SIZE,
+        )
+      : computeContainerDimensionForBoundText(metrics.height, container.type);
+    const anchor =
+      container.type === "rectangle"
+        ? getTextAnchorRatios(textElement)
+        : { x: 0.5, y: 0.5 };
+    const { x: nextX, y: nextY } = getResizedContainerPosition(
+      container,
+      nextWidth,
+      nextHeight,
+      anchor,
+    );
+
+    const containerChanged =
+      container.width !== nextWidth ||
+      container.height !== nextHeight ||
+      container.x !== nextX ||
+      container.y !== nextY ||
+      (isSticky && container.baseHeight !== nextHeight);
+    const textChanged =
+      textElement.text !== textElement.originalText ||
+      textElement.width !== metrics.width ||
+      textElement.height !== metrics.height ||
+      (stickyBaseFontSize !== null &&
+        textElement.fontSize !== stickyBaseFontSize);
+
+    if (!containerChanged && !textChanged) {
+      continue;
+    }
+
+    if (isSticky) {
+      if (containerChanged) {
+        // Mutate width first because updateStickyNoteLayout reads container.width.
+        scene.mutateElement(container, {
+          x: nextX,
+          y: nextY,
+          width: nextWidth,
+          height: nextHeight,
+          baseHeight: nextHeight,
+        });
+      }
+      updateStickyNoteLayout(container, scene, {
+        baseHeight: nextHeight,
+        baseFontSize: stickyBaseFontSize!,
+        anchor: "center",
+        renderEnvironment,
+      });
+    } else {
+      resetOriginalContainerCache(container.id);
+      if (containerChanged) {
+        scene.mutateElement(container, {
+          x: nextX,
+          y: nextY,
+          width: nextWidth,
+          height: nextHeight,
+        });
+      }
+      redrawTextBoundingBox(textElement, container, scene, renderEnvironment);
+      updateBoundElements(container, scene, { renderEnvironment });
+    }
+    didUpdate = true;
+  }
+
+  return didUpdate;
+};
+
+export const actionFitContainerToText = register({
+  name: "fitContainerToText",
+  label: "labels.fitContainerToText",
+  icon: textAutoResizeIcon,
+  trackEvent: { category: "element" },
+  predicate: (_elements, appState, _, app) =>
+    hasFitContainerTargets(appState, app),
+  keyTest: (event, appState, _elements, app) =>
+    event.shiftKey &&
+    event.altKey &&
+    !event[KEYS.CTRL_OR_CMD] &&
+    !event.repeat &&
+    event.code === CODES.F &&
+    !appState.selectedElementsAreBeingDragged &&
+    !appState.isResizing &&
+    !appState.isRotating &&
+    hasFitContainerTargets(appState, app),
+  perform: (_elements, appState, _, app) => {
+    if (
+      !fitContainersToBoundText(app.scene.getSelectedElements(appState), app)
+    ) {
+      return false;
+    }
+    return {
+      elements: app.scene.getElementsIncludingDeleted(),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    };
+  },
+});
