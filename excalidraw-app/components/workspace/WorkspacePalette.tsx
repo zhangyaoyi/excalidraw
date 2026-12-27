@@ -15,7 +15,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Theme } from "@excalidraw/element/types";
 
 import { WorkspaceIcon } from "./WorkspaceIcon";
-import { getWorkspaceAccent } from "./WorkspacePreview";
+import {
+  getWorkspaceAccent,
+  getWorkspaceInitial,
+  workspaceAccentStyle,
+} from "./WorkspacePreview";
 import { WORKSPACE_STYLES, WorkspaceStyleSwatches } from "./WorkspaceStyles";
 
 import type { WorkspaceAccent } from "./WorkspacePreview";
@@ -48,11 +52,13 @@ type Props = {
   accentMap?: Map<string, WorkspaceAccent>;
   activeWs?: string;
   documents: WorkspaceDocument[];
+  docsByWorkspace?: Record<string, WorkspaceDocument[]>;
   folders: WorkspaceFolder[];
   folderPathLabel: (folderId: string | null) => string;
   canManage: boolean;
   onOpenWorkspace: (wsId: string) => void;
   onOpenDocument: (docId: string) => void;
+  onOpenWorkspaceDocument?: (wsId: string, docId: string) => void;
   onOpenFolder: (folderId: string | null) => void;
   onGoHome: () => void;
   onNewWorkspace: () => void;
@@ -73,11 +79,13 @@ export const WorkspacePalette = ({
   accentMap,
   activeWs,
   documents,
+  docsByWorkspace,
   folders,
   folderPathLabel,
   canManage,
   onOpenWorkspace,
   onOpenDocument,
+  onOpenWorkspaceDocument,
   onOpenFolder,
   onGoHome,
   onNewWorkspace,
@@ -110,13 +118,21 @@ export const WorkspacePalette = ({
 
   const items = useMemo<PaletteItem[]>(() => {
     const list: PaletteItem[] = [];
+    const workspaceNameById = new Map(
+      workspaces.map((space) => [space.id, space.name]),
+    );
+    const seenDocs = new Set<string>();
+
     if (activeWs) {
       for (const doc of documents) {
+        seenDocs.add(`${activeWs}:${doc.id}`);
         list.push({
-          id: `doc:${doc.id}`,
+          id: `doc:${activeWs}:${doc.id}`,
           group: "documents",
           label: doc.name,
-          meta: doc.folderId ? folderPathLabel(doc.folderId) : undefined,
+          meta: doc.folderId
+            ? folderPathLabel(doc.folderId)
+            : workspaceNameById.get(activeWs),
           icon: file,
           onSelect: () => onOpenDocument(doc.id),
         });
@@ -132,15 +148,52 @@ export const WorkspacePalette = ({
         });
       }
     }
+
+    if (docsByWorkspace && onOpenWorkspaceDocument) {
+      for (const space of workspaces) {
+        if (space.id === activeWs && documents.length > 0) {
+          continue;
+        }
+        const spaceDocs = docsByWorkspace[space.id] ?? [];
+        for (const doc of spaceDocs) {
+          const key = `${space.id}:${doc.id}`;
+          if (seenDocs.has(key)) {
+            continue;
+          }
+          seenDocs.add(key);
+          list.push({
+            id: `doc:${key}`,
+            group: "documents",
+            label: doc.name,
+            meta: space.name,
+            icon: file,
+            onSelect: () => onOpenWorkspaceDocument(space.id, doc.id),
+          });
+        }
+      }
+    }
+
     for (const space of workspaces) {
       const accent = accentMap?.get(space.id) ?? getWorkspaceAccent(space.id);
       list.push({
         id: `ws:${space.id}`,
         group: "workspaces",
         label: space.name,
-        meta: space.id === activeWs ? t("workspace.title") : undefined,
-        icon: WorkspaceIcon,
-        accentColor: theme === "dark" ? accent.colorDark : accent.color,
+        meta:
+          space.id === activeWs
+            ? t("workspace.activeWorkspace")
+            : space.docCount === 1
+            ? t("workspace.documentCountOne")
+            : t("workspace.documentCount", { count: space.docCount }),
+        icon: (
+          <span
+            className="workspace-monogram is-sm"
+            style={workspaceAccentStyle(accent, theme)}
+            aria-hidden="true"
+          >
+            {getWorkspaceInitial(space.name)}
+          </span>
+        ),
         onSelect: () => onOpenWorkspace(space.id),
       });
     }
@@ -225,6 +278,7 @@ export const WorkspacePalette = ({
     accentMap,
     activeWs,
     canManage,
+    docsByWorkspace,
     documents,
     folderPathLabel,
     folders,
@@ -237,6 +291,7 @@ export const WorkspacePalette = ({
     onOpenFolder,
     onOpenTrash,
     onOpenWorkspace,
+    onOpenWorkspaceDocument,
     onSelectStyle,
     onToggleTheme,
     stylePreset,

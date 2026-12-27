@@ -313,6 +313,16 @@ export const formatDocCount = (count: number) =>
     ? t("workspace.documentCountOne")
     : t("workspace.documentCount", { count });
 
+export const formatWorkspaceCount = (count: number) =>
+  count === 1
+    ? t("workspace.workspaceCountOne")
+    : t("workspace.workspaceCount", { count });
+
+export const formatFolderCount = (count: number) =>
+  count === 1
+    ? t("workspace.folderCountOne")
+    : t("workspace.folderCount", { count });
+
 export const formatRelativeTime = (isoDate: string) => {
   const timestamp = Date.parse(isoDate);
   if (Number.isNaN(timestamp)) {

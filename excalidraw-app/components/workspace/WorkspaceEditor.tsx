@@ -73,6 +73,9 @@ type Props = {
   initialData: ImportedDataState;
   recoveredDraft?: { key: string; sequence: number };
   guard: React.MutableRefObject<(() => Promise<boolean>) | null>;
+  filesOpen?: boolean;
+  filesShortcut?: string;
+  onToggleFiles?: () => void;
   onCheck: (save: WorkspaceSave) => void;
   onReload: () => void;
   onRename?: () => void;
@@ -99,6 +102,9 @@ export const WorkspaceEditor = ({
   initialData,
   recoveredDraft,
   guard,
+  filesOpen = false,
+  filesShortcut,
+  onToggleFiles,
   onCheck,
   onReload,
   onRename,
@@ -305,13 +311,41 @@ export const WorkspaceEditor = ({
     <div className="workspace-canvas-chip">
       <button
         type="button"
+        className={`workspace-canvas-files-btn${filesOpen ? " is-active" : ""}`}
+        aria-label={t("workspace.toggleSidebar")}
+        aria-expanded={filesOpen}
+        title={
+          filesShortcut
+            ? `${t("workspace.toggleSidebar")} (${filesShortcut})`
+            : t("workspace.toggleSidebar")
+        }
+        onClick={onToggleFiles ?? onOpenFiles}
+      >
+        {sidebarRightIcon}
+      </button>
+      <span className="workspace-canvas-divider" aria-hidden="true" />
+      <button
+        type="button"
         className="workspace-canvas-back"
         aria-label={workspaceName || t("workspace.backToWorkspace")}
-        title={workspaceName || t("workspace.backToWorkspace")}
+        title={
+          workspaceName
+            ? `${t("workspace.backToWorkspace")}: ${workspaceName}`
+            : t("workspace.backToWorkspace")
+        }
         onClick={onBackToWorkspace}
       >
         {chevronLeftIcon}
+        {workspaceName && (
+          <>
+            <span className="workspace-canvas-ws-dot" aria-hidden="true" />
+            <span className="workspace-canvas-ws-name">{workspaceName}</span>
+          </>
+        )}
       </button>
+      <span className="workspace-canvas-sep" aria-hidden="true">
+        /
+      </span>
       {onRename ? (
         <button
           type="button"

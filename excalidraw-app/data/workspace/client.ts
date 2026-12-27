@@ -3,15 +3,35 @@ import type { ExportedDataState } from "@excalidraw/excalidraw/data/types";
 export const workspaceBuild =
   import.meta.env.VITE_APP_WORKSPACE_ENABLED === "true";
 
+const withTimeoutSignal = (
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+) => {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (!signal) {
+    return timeout;
+  }
+  if (typeof AbortSignal.any === "function") {
+    return AbortSignal.any([signal, timeout]);
+  }
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal.aborted || timeout.aborted) {
+    controller.abort();
+  } else {
+    signal.addEventListener("abort", abort, { once: true });
+    timeout.addEventListener("abort", abort, { once: true });
+  }
+  return controller.signal;
+};
+
 export const workspaceHealth = async (
   ownerWindow: Window,
   signal?: AbortSignal,
 ) => {
   const response = await ownerWindow.fetch("/api/health", {
     cache: "no-store",
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(5000)])
-      : AbortSignal.timeout(5000),
+    signal: withTimeoutSignal(signal, 5000),
   });
   if (
     !response.ok ||
@@ -144,12 +164,11 @@ export class WorkspaceClient {
     body?: unknown,
     signal?: AbortSignal,
   ): Promise<T> {
-    const timeout = AbortSignal.timeout(30_000);
     const response = await this.ownerWindow.fetch(`/api${path}`, {
       method,
       cache: "no-store",
       credentials: "same-origin",
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: withTimeoutSignal(signal, 30_000),
       headers: {
         "X-Workspace-Store": this.storeId,
         "X-Workspace-Request": "1",

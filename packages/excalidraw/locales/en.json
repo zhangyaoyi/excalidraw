@@ -956,6 +956,15 @@
     "noDrawingsYet": "No drawings yet",
     "previewCountMore": "+{{count}}",
     "untitled": "Untitled",
-    "backToWorkspace": "Back to workspace"
+    "backToWorkspace": "Back to workspace",
+    "openWorkspace": "Open workspace",
+    "viewAllDocuments": "View all {{count}} documents",
+    "filterAllPlaceholder": "Filter workspaces or documents…",
+    "searchInWorkspace": "Search in {{name}}…",
+    "allDocuments": "All documents",
+    "emptyWorkspaceShelf": "No drawings in this workspace yet.",
+    "toggleSidebar": "Workspaces and folders",
+    "noWorkspaceMatches": "No workspaces or documents match your filter.",
+    "activeWorkspace": "Current"
   }
 }
