@@ -1541,6 +1541,10 @@
   isolation: isolate;
 }
 
+.workspace-view .workspace-canvas .excalidraw--zen-mode .exc-region-top-left {
+  display: none;
+}
+
 // Use the workspace palette for editor controls independently of scene styling.
 .workspace-view .workspace-canvas .excalidraw {
   --ui-font: var(--workspace-font-sans);
