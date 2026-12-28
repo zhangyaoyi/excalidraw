@@ -7,6 +7,7 @@ import {
   STICKY_NOTE_MIN_SIZE,
   STICKY_NOTE_PADDING,
   TEXT_ALIGN,
+  TEXT_MAX_WRAP_WIDTH,
   VERTICAL_ALIGN,
   arrayToMap,
   getFontString,
@@ -23,6 +24,7 @@ import {
   resetOriginalContainerCache,
   updateBoundElements,
   updateOriginalContainerCache,
+  wrapText,
 } from "@excalidraw/element";
 
 import {
@@ -30,6 +32,7 @@ import {
   computeBoundTextPosition,
   computeContainerDimensionForBoundText,
   getBoundTextElement,
+  getBoundTextMaxWidth,
   normalizeStickyNoteFontSize,
   redrawTextBoundingBox,
   updateStickyNoteLayout,
@@ -563,8 +566,8 @@ const getResizedContainerPosition = (
 };
 
 /**
- * Resizes each target container to fit its unwrapped bound text (keeping
- * explicit line breaks in `originalText`), re-aligns its text, and updates any
+ * Resizes each target container to fit its bound text with a width limit,
+ * preserving explicit line breaks. Re-aligns its text and updates any
  * arrows bound to the container. Returns whether anything changed.
  */
 export const fitContainersToBoundText = (
@@ -590,18 +593,37 @@ export const fitContainersToBoundText = (
         ? { fontFamily: textElement.fontFamily, fontSize: stickyBaseFontSize }
         : textElement,
     );
-    const metrics = measureText(
-      textElement.originalText,
-      font,
-      textElement.lineHeight,
-      renderEnvironment,
+    const measure = (text: string) =>
+      measureText(text, font, textElement.lineHeight, renderEnvironment);
+    const getContainerWidth = (textWidth: number) =>
+      isSticky
+        ? Math.max(
+            Math.ceil(textWidth) + STICKY_NOTE_PADDING * 2,
+            STICKY_NOTE_MIN_SIZE,
+          )
+        : computeContainerDimensionForBoundText(textWidth, container.type);
+    const getTextWidth = (width: number) =>
+      getBoundTextMaxWidth({ ...container, width }, textElement);
+    const wrapAtContainerWidth = (width: number) =>
+      wrapText(
+        textElement.originalText,
+        font,
+        getTextWidth(width),
+        renderEnvironment,
+      );
+
+    let nextWidth = Math.min(
+      getContainerWidth(measure(textElement.originalText).width),
+      TEXT_MAX_WRAP_WIDTH,
     );
-    const nextWidth = isSticky
-      ? Math.max(
-          Math.ceil(metrics.width) + STICKY_NOTE_PADDING * 2,
-          STICKY_NOTE_MIN_SIZE,
-        )
-      : computeContainerDimensionForBoundText(metrics.width, container.type);
+    let nextText = wrapAtContainerWidth(nextWidth);
+    let metrics = measure(nextText);
+    // A single glyph can exceed the wrap width at very large font sizes.
+    if (metrics.width > getTextWidth(nextWidth)) {
+      nextWidth = getContainerWidth(metrics.width);
+      nextText = wrapAtContainerWidth(nextWidth);
+      metrics = measure(nextText);
+    }
     const nextHeight = isSticky
       ? Math.max(
           Math.ceil(metrics.height) + STICKY_NOTE_BODY_INSET_Y,
@@ -626,7 +648,7 @@ export const fitContainersToBoundText = (
       container.y !== nextY ||
       (isSticky && container.baseHeight !== nextHeight);
     const textChanged =
-      textElement.text !== textElement.originalText ||
+      textElement.text !== nextText ||
       textElement.width !== metrics.width ||
       textElement.height !== metrics.height ||
       (stickyBaseFontSize !== null &&

@@ -6,11 +6,14 @@ import {
   STICKY_NOTE_MIN_SIZE,
   STICKY_NOTE_PADDING,
   TEXT_ALIGN,
+  TEXT_MAX_WRAP_WIDTH,
   VERTICAL_ALIGN,
   getFontString,
 } from "@excalidraw/common";
 import {
   computeContainerDimensionForBoundText,
+  getBoundTextMaxHeight,
+  getBoundTextMaxWidth,
   measureText,
   redrawTextBoundingBox,
   updateStickyNoteLayout,
@@ -24,6 +27,7 @@ import type {
   ExcalidrawStickyNoteElement,
   ExcalidrawTextContainer,
   ExcalidrawTextElement,
+  ExcalidrawTextElementWithContainer,
 } from "@excalidraw/element/types";
 
 import { actionFitContainerToText } from "../actions/actionBoundText";
@@ -257,67 +261,138 @@ describe("fitContainerToText", () => {
     expectFittedDimensions("ellipse", "ellipse");
   });
 
-  it("fits sticky notes using their padding, footer inset, and baseFontSize", () => {
-    const note = API.createElement({
-      id: "note",
-      type: "stickynote",
-      x: 100,
-      y: 100,
-      width: 320,
-      height: 320,
-      baseHeight: 320,
-      boundElements: [{ id: "note-text", type: "text" }],
-    });
-    const label = {
-      ...API.createElement({
-        id: "note-text",
-        type: "text",
-        x: 116,
-        y: 116,
-        text: "Note",
-        fontSize: 20,
-        containerId: "note",
-        textAlign: TEXT_ALIGN.CENTER,
-        verticalAlign: VERTICAL_ALIGN.MIDDLE,
-      }),
-      baseFontSize: 20,
-    };
-    act(() => {
-      API.setElements([note, label]);
-      updateStickyNoteLayout(note, h.app.scene, {
-        renderEnvironment: h.app.renderEnvironment,
+  it.each(["rectangle", "diamond", "ellipse"] as const)(
+    "wraps long text and fits the resulting lines inside a %s",
+    (type) => {
+      const originalText = `${"长文本".repeat(40)}\n\nSecond paragraph`;
+      const pair = createContainerWithText({
+        type,
+        width: 1800,
+        height: 100,
+        text: originalText,
       });
-    });
+      setupPairs([pair]);
+      API.setSelectedElements([pair.container]);
+      API.executeAction(actionFitContainerToText);
 
-    API.setSelectedElements([note]);
-    API.executeAction(actionFitContainerToText);
+      const container = getById<ExcalidrawTextContainer>(pair.container.id);
+      const label = getById<ExcalidrawTextElementWithContainer>(
+        pair.textElement.id,
+      );
+      expect(container.width).toBe(TEXT_MAX_WRAP_WIDTH);
+      expect(label.originalText).toBe(originalText);
+      expect(label.text.split("\n\n")[0].split("\n").length).toBeGreaterThan(1);
+      expect(label.text.replace(/\n/g, "")).toBe(
+        originalText.replace(/\n/g, ""),
+      );
+      expect(label.text).toMatch(/\n\nSecond paragraph$/);
+      expect(label.width).toBeLessThanOrEqual(
+        getBoundTextMaxWidth(container, label),
+      );
+      expect(container.height).toBe(
+        computeContainerDimensionForBoundText(label.height, type),
+      );
+      expect(label.height).toBeLessThanOrEqual(
+        getBoundTextMaxHeight(container, label),
+      );
+      expect(
+        actionFitContainerToText.perform(
+          h.app.scene.getElementsIncludingDeleted(),
+          h.state,
+          null,
+          h.app,
+        ),
+      ).toBe(false);
+    },
+  );
 
-    const updatedNote = getById<ExcalidrawStickyNoteElement>("note");
-    const updatedLabel = getById<ExcalidrawTextElement>("note-text");
-    const metrics = measureText(
-      "Note",
-      getFontString({
-        fontFamily: updatedLabel.fontFamily,
-        fontSize: 20,
-      }),
-      updatedLabel.lineHeight,
-      h.app.renderEnvironment,
-    );
-    expect(updatedNote.width).toBe(
-      Math.max(
-        Math.ceil(metrics.width) + STICKY_NOTE_PADDING * 2,
-        STICKY_NOTE_MIN_SIZE,
-      ),
-    );
-    expect(updatedNote.height).toBe(
-      Math.max(
-        Math.ceil(metrics.height) + STICKY_NOTE_BODY_INSET_Y,
-        STICKY_NOTE_MIN_SIZE,
-      ),
-    );
-    expect(updatedNote.baseHeight).toBe(updatedNote.height);
-    expect(updatedLabel.fontSize).toBe(20);
-  });
+  it.each([
+    { length: "short", originalText: "Note", wraps: false },
+    {
+      length: "long",
+      originalText: "A long sticky note. ".repeat(15).trim(),
+      wraps: true,
+    },
+  ])(
+    "fits $length sticky note text using its padding, footer inset, and baseFontSize",
+    ({ originalText, wraps }) => {
+      const note = API.createElement({
+        id: "note",
+        type: "stickynote",
+        x: 100,
+        y: 100,
+        width: 320,
+        height: 320,
+        baseHeight: 320,
+        boundElements: [{ id: "note-text", type: "text" }],
+      });
+      const label = {
+        ...API.createElement({
+          id: "note-text",
+          type: "text",
+          x: 116,
+          y: 116,
+          text: originalText,
+          fontSize: 20,
+          containerId: "note",
+          textAlign: TEXT_ALIGN.CENTER,
+          verticalAlign: VERTICAL_ALIGN.MIDDLE,
+        }),
+        baseFontSize: 20,
+      };
+      act(() => {
+        API.setElements([note, label]);
+        updateStickyNoteLayout(note, h.app.scene, {
+          renderEnvironment: h.app.renderEnvironment,
+        });
+      });
+
+      API.setSelectedElements([note]);
+      API.executeAction(actionFitContainerToText);
+
+      const updatedNote = getById<ExcalidrawStickyNoteElement>("note");
+      const updatedLabel = getById<ExcalidrawTextElement>("note-text");
+      const metrics = measureText(
+        updatedLabel.text,
+        getFontString({
+          fontFamily: updatedLabel.fontFamily,
+          fontSize: 20,
+        }),
+        updatedLabel.lineHeight,
+        h.app.renderEnvironment,
+      );
+      expect(updatedNote.width).toBe(
+        wraps
+          ? TEXT_MAX_WRAP_WIDTH
+          : Math.max(
+              Math.ceil(metrics.width) + STICKY_NOTE_PADDING * 2,
+              STICKY_NOTE_MIN_SIZE,
+            ),
+      );
+      expect(updatedNote.height).toBe(
+        Math.max(
+          Math.ceil(metrics.height) + STICKY_NOTE_BODY_INSET_Y,
+          STICKY_NOTE_MIN_SIZE,
+        ),
+      );
+      expect(updatedNote.baseHeight).toBe(updatedNote.height);
+      expect(updatedLabel.fontSize).toBe(20);
+      expect(updatedLabel.originalText).toBe(originalText);
+      expect(updatedLabel.text.includes("\n")).toBe(wraps);
+      expect(updatedLabel.text.replace(/\n/g, " ")).toBe(originalText);
+      expect(updatedLabel.width).toBeLessThanOrEqual(
+        getBoundTextMaxWidth(updatedNote, updatedLabel),
+      );
+      expect(
+        actionFitContainerToText.perform(
+          h.app.scene.getElementsIncludingDeleted(),
+          h.state,
+          null,
+          h.app,
+        ),
+      ).toBe(false);
+    },
+  );
 
   it("keeps text anchor fixed for left/top aligned rectangles and center fixed when rotated", () => {
     const leftTop = createContainerWithText({
