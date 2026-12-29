@@ -84,7 +84,7 @@ import type { WorkspaceSave } from "../../data/workspace/save";
 const THEME_STORAGE_KEY = "excalidraw-theme";
 const VIEW_MODE_KEY = "excalidraw-workspace-view";
 const SORT_MODE_KEY = "excalidraw-workspace-sort";
-const COLLAPSED_SHELVES_KEY = "excalidraw-workspace-collapsed";
+const EXPANDED_SHELVES_KEY = "excalidraw-workspace-expanded";
 const SHELF_GRID_LIMIT = 5;
 const SHELF_LIST_LIMIT = 8;
 
@@ -352,9 +352,9 @@ export const WorkspaceView = ({
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(
     () => new Set(),
   );
-  const [collapsedShelves, setCollapsedShelves] = useState<Set<string>>(() => {
+  const [expandedShelves, setExpandedShelves] = useState<Set<string>>(() => {
     try {
-      const saved = ownerWindow.localStorage.getItem(COLLAPSED_SHELVES_KEY);
+      const saved = ownerWindow.localStorage.getItem(EXPANDED_SHELVES_KEY);
       if (!saved) {
         return new Set();
       }
@@ -366,9 +366,9 @@ export const WorkspaceView = ({
       return new Set();
     }
   });
-  const toggleShelfCollapsed = useCallback(
+  const toggleShelfExpanded = useCallback(
     (id: string) => {
-      setCollapsedShelves((prev) => {
+      setExpandedShelves((prev) => {
         const next = new Set(prev);
         if (next.has(id)) {
           next.delete(id);
@@ -377,7 +377,7 @@ export const WorkspaceView = ({
         }
         try {
           ownerWindow.localStorage.setItem(
-            COLLAPSED_SHELVES_KEY,
+            EXPANDED_SHELVES_KEY,
             JSON.stringify(Array.from(next)),
           );
         } catch {
@@ -2414,7 +2414,7 @@ export const WorkspaceView = ({
                         !normalizedSearch && totalForSpace > previewDocs.length;
                       const isDropShelf = dropShelfId === space.id;
                       const isCollapsed =
-                        !normalizedSearch && collapsedShelves.has(space.id);
+                        !normalizedSearch && !expandedShelves.has(space.id);
                       const canToggleCollapse =
                         !normalizedSearch && (totalForSpace > 0 || isLoaded);
 
@@ -2478,7 +2478,7 @@ export const WorkspaceView = ({
                                     : t("workspace.collapseWorkspace")
                                 }
                                 disabled={!canToggleCollapse}
-                                onClick={() => toggleShelfCollapsed(space.id)}
+                                onClick={() => toggleShelfExpanded(space.id)}
                               >
                                 {chevronRight}
                               </button>

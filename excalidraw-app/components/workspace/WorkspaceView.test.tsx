@@ -151,7 +151,12 @@ function setupMockWindow() {
 }
 
 describe("WorkspaceView unified browser", () => {
-  test("shows persistent workspace sidebar and direct document shelves on #ws without intermediate jump", async () => {
+  beforeEach(() => {
+    window.localStorage.removeItem("excalidraw-workspace-view");
+    window.localStorage.removeItem("excalidraw-workspace-expanded");
+  });
+
+  test("shows persistent workspace sidebar and collapsed shelves by default on #ws", async () => {
     const { restore } = setupMockWindow();
     const navigate = vi.fn(async () => {});
     const guard = { current: null };
@@ -185,19 +190,27 @@ describe("WorkspaceView unified browser", () => {
         }),
       ).toBeInTheDocument();
 
-      // Main stage renders structured workspace shelves with their documents directly inside
-      expect(await screen.findByText("Agent Architecture")).toBeInTheDocument();
-      expect(await screen.findByText("Onboarding Flow")).toBeInTheDocument();
-
       const shelves = container.querySelectorAll("article.workspace-shelf");
       expect(shelves).toHaveLength(2);
+
+      // Shelves default to collapsed so the overview stays compact
+      const llmShelf = shelves[0] as HTMLElement;
+      expect(llmShelf).toHaveClass("is-collapsed");
+      expect(screen.queryByText("Agent Architecture")).not.toBeInTheDocument();
+
+      // Expanding a shelf reveals its documents directly inside
+      fireEvent.click(
+        within(llmShelf).getByRole("button", { name: "Expand workspace" }),
+      );
+      expect(
+        await within(llmShelf).findByText("Agent Architecture"),
+      ).toBeInTheDocument();
 
       // Clicking a document inside a workspace shelf opens the canvas directly in one click
       fireEvent.click(screen.getByText("Agent Architecture"));
       expect(navigate).toHaveBeenCalledWith(`#ws=${WS_LLM},${DOC_AGENT}`);
 
       // Clicking "+ New document" on a workspace shelf creates directly in that workspace
-      const llmShelf = shelves[0] as HTMLElement;
       fireEvent.click(
         within(llmShelf).getByRole("button", { name: "New document" }),
       );
@@ -229,14 +242,19 @@ describe("WorkspaceView unified browser", () => {
         />,
       );
 
-      expect(await screen.findByText("Onboarding Flow")).toBeInTheDocument();
+      // Wait for shelves to load
+      await waitFor(() => {
+        expect(
+          container.querySelectorAll("article.workspace-shelf"),
+        ).toHaveLength(2);
+      });
 
       const filterInput = screen.getByPlaceholderText(
         "Filter workspaces or documents…",
       );
       fireEvent.change(filterInput, { target: { value: "Wireframe" } });
 
-      expect(screen.getByText("Canvas Wireframe")).toBeInTheDocument();
+      expect(await screen.findByText("Canvas Wireframe")).toBeInTheDocument();
       expect(screen.queryByText("Agent Architecture")).not.toBeInTheDocument();
 
       // Focusing a single workspace keeps the sidebar anchored and expands inline folder tree
@@ -283,14 +301,13 @@ describe("WorkspaceView unified browser", () => {
     }
   });
 
-  test("collapses and expands workspace shelves in list view and auto-expands matches when filtering", async () => {
+  test("expands and collapses workspace shelves in list view and auto-expands matches when filtering", async () => {
     const { restore } = setupMockWindow();
     const navigate = vi.fn(async () => {});
     const guard = { current: null };
 
     try {
       window.localStorage.setItem("excalidraw-workspace-view", "list");
-      window.localStorage.removeItem("excalidraw-workspace-collapsed");
 
       const { container } = render(
         <WorkspaceView
@@ -306,25 +323,36 @@ describe("WorkspaceView unified browser", () => {
         />,
       );
 
-      expect(await screen.findByText("Agent Architecture")).toBeInTheDocument();
-      expect(
-        container.querySelector(".workspace-shelves.is-list"),
-      ).not.toBeNull();
+      await waitFor(() => {
+        expect(
+          container.querySelector(".workspace-shelves.is-list"),
+        ).not.toBeNull();
+      });
 
       const shelves = container.querySelectorAll("article.workspace-shelf");
       const llmShelf = shelves[0] as HTMLElement;
-      const collapseBtn = within(llmShelf).getByRole("button", {
-        name: "Collapse workspace",
+      const expandBtn = within(llmShelf).getByRole("button", {
+        name: "Expand workspace",
       });
-      expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
-
-      fireEvent.click(collapseBtn);
+      expect(expandBtn).toHaveAttribute("aria-expanded", "false");
       expect(
         within(llmShelf).queryByText("Agent Architecture"),
       ).not.toBeInTheDocument();
+
+      fireEvent.click(expandBtn);
       expect(
-        within(llmShelf).getByRole("button", { name: "Expand workspace" }),
-      ).toHaveAttribute("aria-expanded", "false");
+        await within(llmShelf).findByText("Agent Architecture"),
+      ).toBeInTheDocument();
+      expect(
+        within(llmShelf).getByRole("button", { name: "Collapse workspace" }),
+      ).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(
+        within(llmShelf).getByRole("button", { name: "Collapse workspace" }),
+      );
+      expect(
+        within(llmShelf).queryByText("Agent Architecture"),
+      ).not.toBeInTheDocument();
 
       // Filtering auto-expands collapsed shelves so matches are never hidden
       const filterInput = screen.getByPlaceholderText(
@@ -338,7 +366,7 @@ describe("WorkspaceView unified browser", () => {
       expect(screen.queryByText("Agent Architecture")).not.toBeInTheDocument();
     } finally {
       window.localStorage.removeItem("excalidraw-workspace-view");
-      window.localStorage.removeItem("excalidraw-workspace-collapsed");
+      window.localStorage.removeItem("excalidraw-workspace-expanded");
       restore();
     }
   });

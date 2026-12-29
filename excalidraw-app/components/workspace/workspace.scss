@@ -1977,10 +1977,12 @@
 .workspace-shelves.is-list .workspace-shelf-header {
   min-height: 2.35rem;
   padding: 0.25rem 0.5rem 0.25rem 0.45rem;
-  background: var(--workspace-shelf-bg);
+  background: var(--workspace-card);
   transition: background-color 0.14s ease;
 
   &:hover {
+    background: var(--workspace-hover);
+
     .workspace-shelf-controls .workspace-shelf-new,
     .workspace-shelf-controls .workspace-shelf-open,
     .workspace-shelf-controls .workspace-shelf-menu {
@@ -1992,6 +1994,7 @@
 .workspace-shelves.is-list
   .workspace-shelf:not(.is-collapsed)
   > .workspace-shelf-header {
+  background: var(--workspace-shelf-bg);
   border-bottom: 1px solid var(--workspace-border);
 }
 
