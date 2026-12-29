@@ -282,4 +282,64 @@ describe("WorkspaceView unified browser", () => {
       restore();
     }
   });
+
+  test("collapses and expands workspace shelves in list view and auto-expands matches when filtering", async () => {
+    const { restore } = setupMockWindow();
+    const navigate = vi.fn(async () => {});
+    const guard = { current: null };
+
+    try {
+      window.localStorage.setItem("excalidraw-workspace-view", "list");
+      window.localStorage.removeItem("excalidraw-workspace-collapsed");
+
+      const { container } = render(
+        <WorkspaceView
+          ownerWindow={window}
+          hash="#ws"
+          checked={true}
+          health={{ storeId: "store-1", authRequired: false }}
+          token=""
+          setToken={() => {}}
+          navigate={navigate}
+          refresh={async () => {}}
+          guard={guard}
+        />,
+      );
+
+      expect(await screen.findByText("Agent Architecture")).toBeInTheDocument();
+      expect(
+        container.querySelector(".workspace-shelves.is-list"),
+      ).not.toBeNull();
+
+      const shelves = container.querySelectorAll("article.workspace-shelf");
+      const llmShelf = shelves[0] as HTMLElement;
+      const collapseBtn = within(llmShelf).getByRole("button", {
+        name: "Collapse workspace",
+      });
+      expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+
+      fireEvent.click(collapseBtn);
+      expect(
+        within(llmShelf).queryByText("Agent Architecture"),
+      ).not.toBeInTheDocument();
+      expect(
+        within(llmShelf).getByRole("button", { name: "Expand workspace" }),
+      ).toHaveAttribute("aria-expanded", "false");
+
+      // Filtering auto-expands collapsed shelves so matches are never hidden
+      const filterInput = screen.getByPlaceholderText(
+        "Filter workspaces or documents…",
+      );
+      fireEvent.change(filterInput, { target: { value: "Agent" } });
+      expect(screen.getByText("Agent Architecture")).toBeInTheDocument();
+
+      // Clearing filter restores the collapsed state
+      fireEvent.change(filterInput, { target: { value: "" } });
+      expect(screen.queryByText("Agent Architecture")).not.toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem("excalidraw-workspace-view");
+      window.localStorage.removeItem("excalidraw-workspace-collapsed");
+      restore();
+    }
+  });
 });

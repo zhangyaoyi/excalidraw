@@ -964,6 +964,8 @@
     "homeLabel": "Home",
     "collapseFolder": "Collapse folder",
     "expandFolder": "Expand folder",
+    "collapseWorkspace": "Collapse workspace",
+    "expandWorkspace": "Expand workspace",
     "noDrawingsYet": "No drawings yet",
     "previewCountMore": "+{{count}}",
     "untitled": "Untitled",

@@ -84,8 +84,9 @@ import type { WorkspaceSave } from "../../data/workspace/save";
 const THEME_STORAGE_KEY = "excalidraw-theme";
 const VIEW_MODE_KEY = "excalidraw-workspace-view";
 const SORT_MODE_KEY = "excalidraw-workspace-sort";
-const SHELF_GRID_LIMIT = 4;
-const SHELF_LIST_LIMIT = 5;
+const COLLAPSED_SHELVES_KEY = "excalidraw-workspace-collapsed";
+const SHELF_GRID_LIMIT = 5;
+const SHELF_LIST_LIMIT = 8;
 
 type ViewMode = "grid" | "list";
 type SortMode = "updated" | "name" | "oldest";
@@ -350,6 +351,42 @@ export const WorkspaceView = ({
   );
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(
     () => new Set(),
+  );
+  const [collapsedShelves, setCollapsedShelves] = useState<Set<string>>(() => {
+    try {
+      const saved = ownerWindow.localStorage.getItem(COLLAPSED_SHELVES_KEY);
+      if (!saved) {
+        return new Set();
+      }
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed)
+        ? new Set(parsed.filter((item) => typeof item === "string"))
+        : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const toggleShelfCollapsed = useCallback(
+    (id: string) => {
+      setCollapsedShelves((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        try {
+          ownerWindow.localStorage.setItem(
+            COLLAPSED_SHELVES_KEY,
+            JSON.stringify(Array.from(next)),
+          );
+        } catch {
+          // Ignore storage errors.
+        }
+        return next;
+      });
+    },
+    [ownerWindow],
   );
 
   const isMac = useMemo(
@@ -1225,7 +1262,13 @@ export const WorkspaceView = ({
           normalizedSearch && matchingDocs.length > 0
             ? matchingDocs
             : orderedDocs;
-        const latestUpdatedAt = rawDocs[0]?.updatedAt;
+        const latestUpdatedAt = rawDocs.reduce<string | undefined>(
+          (latest, item) =>
+            !latest || Date.parse(item.updatedAt) > Date.parse(latest)
+              ? item.updatedAt
+              : latest,
+          undefined,
+        );
         return {
           space,
           visible,
@@ -2352,7 +2395,7 @@ export const WorkspaceView = ({
                   )}
                 </div>
               ) : (
-                <div className="workspace-shelves">
+                <div className={`workspace-shelves is-${viewMode}`}>
                   {filteredShelves.map(
                     ({ space, allDocs, latestUpdatedAt, isLoaded }) => {
                       const accent = getAccent(space.id);
@@ -2370,13 +2413,17 @@ export const WorkspaceView = ({
                       const hasMoreDocs =
                         !normalizedSearch && totalForSpace > previewDocs.length;
                       const isDropShelf = dropShelfId === space.id;
+                      const isCollapsed =
+                        !normalizedSearch && collapsedShelves.has(space.id);
+                      const canToggleCollapse =
+                        !normalizedSearch && (totalForSpace > 0 || isLoaded);
 
                       return (
                         <article
                           key={space.id}
                           className={`workspace-shelf${
                             isDropShelf ? " is-drop-target" : ""
-                          }`}
+                          }${isCollapsed ? " is-collapsed" : ""}`}
                           style={workspaceAccentStyle(accent, theme)}
                           onDragOver={(event) => {
                             if (
@@ -2413,37 +2460,72 @@ export const WorkspaceView = ({
                           }}
                         >
                           <div className="workspace-shelf-header">
-                            <button
-                              type="button"
-                              className="workspace-shelf-title-btn"
-                              onClick={() =>
-                                void navigate(workspaceHash(space.id))
-                              }
-                            >
-                              <span
-                                className="workspace-monogram is-lg"
-                                aria-hidden="true"
+                            <div className="workspace-shelf-lead">
+                              <button
+                                type="button"
+                                className={`workspace-shelf-toggle${
+                                  isCollapsed ? "" : " is-expanded"
+                                }`}
+                                aria-expanded={!isCollapsed}
+                                aria-label={
+                                  isCollapsed
+                                    ? t("workspace.expandWorkspace")
+                                    : t("workspace.collapseWorkspace")
+                                }
+                                title={
+                                  isCollapsed
+                                    ? t("workspace.expandWorkspace")
+                                    : t("workspace.collapseWorkspace")
+                                }
+                                disabled={!canToggleCollapse}
+                                onClick={() => toggleShelfCollapsed(space.id)}
                               >
-                                {getWorkspaceInitial(space.name)}
-                              </span>
-                              <span className="workspace-shelf-title-text">
-                                <h2>{space.name}</h2>
-                                <span className="workspace-shelf-meta workspace-tabular">
-                                  {formatDocCount(space.docCount)}
-                                  {latestUpdatedAt
-                                    ? ` · ${formatRelativeTime(
-                                        latestUpdatedAt,
-                                      )}`
-                                    : ""}
+                                {chevronRight}
+                              </button>
+                              <button
+                                type="button"
+                                className="workspace-shelf-title-btn"
+                                onClick={() =>
+                                  void navigate(workspaceHash(space.id))
+                                }
+                              >
+                                <span
+                                  className="workspace-monogram is-sm"
+                                  aria-hidden="true"
+                                >
+                                  {getWorkspaceInitial(space.name)}
                                 </span>
+                                <h2>{space.name}</h2>
+                              </button>
+                              <span className="workspace-shelf-meta workspace-tabular">
+                                {formatDocCount(space.docCount)}
+                                {latestUpdatedAt
+                                  ? ` · ${formatRelativeTime(latestUpdatedAt)}`
+                                  : ""}
                               </span>
-                            </button>
+                            </div>
 
                             <div className="workspace-shelf-controls">
+                              {viewMode === "grid" && hasMoreDocs && (
+                                <button
+                                  type="button"
+                                  className="workspace-shelf-more-link"
+                                  onClick={() =>
+                                    void navigate(workspaceHash(space.id))
+                                  }
+                                >
+                                  <span>
+                                    {t("workspace.viewAllDocuments", {
+                                      count: totalForSpace,
+                                    })}
+                                  </span>
+                                  <ArrowRightIcon />
+                                </button>
+                              )}
                               {canManage && (
                                 <button
                                   type="button"
-                                  className="workspace-btn-subtle workspace-shelf-new"
+                                  className="workspace-shelf-new"
                                   disabled={busy}
                                   onClick={() =>
                                     void newDocumentIn(space.id, null)
@@ -2455,16 +2537,18 @@ export const WorkspaceView = ({
                               )}
                               <button
                                 type="button"
-                                className="workspace-shelf-open"
+                                className="workspace-icon-button is-xs workspace-shelf-open"
+                                aria-label={t("workspace.openWorkspace")}
+                                title={t("workspace.openWorkspace")}
                                 onClick={() =>
                                   void navigate(workspaceHash(space.id))
                                 }
                               >
-                                <span>{t("workspace.openWorkspace")}</span>
                                 <ArrowRightIcon />
                               </button>
                               {canManage && (
                                 <WorkspaceActionsMenu
+                                  className="workspace-shelf-menu"
                                   label={t("workspace.itemActions", {
                                     name: space.name,
                                   })}
@@ -2516,112 +2600,54 @@ export const WorkspaceView = ({
                             </div>
                           </div>
 
-                          <div className="workspace-shelf-body">
-                            {!isLoaded && space.docCount > 0 ? (
-                              <div
-                                className="workspace-doc-grid is-shelf-grid"
-                                aria-hidden="true"
-                              >
-                                {Array.from({
-                                  length: Math.min(space.docCount, 3),
-                                }).map((_, idx) => (
+                          {!isCollapsed && (
+                            <div className="workspace-shelf-body">
+                              {!isLoaded && space.docCount > 0 ? (
+                                viewMode === "grid" ? (
                                   <div
-                                    key={`${space.id}-sk-${idx}`}
-                                    className="workspace-doc-skeleton"
-                                  />
-                                ))}
-                              </div>
-                            ) : previewDocs.length > 0 ? (
-                              viewMode === "grid" ? (
-                                <ul className="workspace-doc-grid is-shelf-grid">
-                                  {previewDocs.map((item) => (
-                                    <li
-                                      className="workspace-doc-card"
-                                      key={item.id}
-                                    >
-                                      <button
-                                        type="button"
-                                        className="workspace-doc-card-body"
-                                        onClick={() =>
-                                          void openDocument(item.id, space.id)
-                                        }
-                                      >
-                                        <div className="workspace-doc-preview">
-                                          {client ? (
-                                            <WorkspaceDocThumbnail
-                                              ownerWindow={ownerWindow}
-                                              client={client}
-                                              ws={space.id}
-                                              doc={item.id}
-                                              updatedAt={item.updatedAt}
-                                              theme={theme}
-                                            />
-                                          ) : (
-                                            <span
-                                              className="workspace-doc-preview-icon"
-                                              aria-hidden="true"
-                                            >
-                                              {file}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </button>
-                                      <div className="workspace-doc-card-meta-row">
-                                        <button
-                                          type="button"
-                                          className="workspace-doc-card-text-btn"
-                                          onClick={() =>
-                                            void openDocument(item.id, space.id)
-                                          }
-                                        >
-                                          <strong>{item.name}</strong>
-                                          <small className="workspace-tabular">
-                                            {formatRelativeTime(item.updatedAt)}
-                                          </small>
-                                        </button>
-                                        {renderDocActions(
-                                          item,
-                                          space.id,
-                                          false,
-                                        )}
-                                      </div>
-                                    </li>
-                                  ))}
-                                  {hasMoreDocs && (
-                                    <li className="workspace-doc-more-tile">
-                                      <button
-                                        type="button"
-                                        className="workspace-doc-more-btn"
-                                        onClick={() =>
-                                          void navigate(workspaceHash(space.id))
-                                        }
-                                      >
-                                        <strong>
-                                          {t("workspace.viewAllDocuments", {
-                                            count: totalForSpace,
-                                          })}
-                                        </strong>
-                                        <ArrowRightIcon />
-                                      </button>
-                                    </li>
-                                  )}
-                                </ul>
-                              ) : (
-                                <div className="workspace-doc-table-wrap is-shelf-list">
-                                  <ul className="workspace-doc-table">
+                                    className="workspace-doc-grid is-shelf-grid"
+                                    aria-hidden="true"
+                                  >
+                                    {Array.from({
+                                      length: Math.min(space.docCount, 4),
+                                    }).map((_, idx) => (
+                                      <div
+                                        key={`${space.id}-sk-${idx}`}
+                                        className="workspace-doc-skeleton"
+                                      />
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div
+                                    className="workspace-doc-skeleton-list"
+                                    aria-hidden="true"
+                                  >
+                                    {Array.from({
+                                      length: Math.min(space.docCount, 3),
+                                    }).map((_, idx) => (
+                                      <div
+                                        key={`${space.id}-row-sk-${idx}`}
+                                        className="workspace-doc-row-skeleton"
+                                      />
+                                    ))}
+                                  </div>
+                                )
+                              ) : previewDocs.length > 0 ? (
+                                viewMode === "grid" ? (
+                                  <ul className="workspace-doc-grid is-shelf-grid">
                                     {previewDocs.map((item) => (
                                       <li
-                                        className="workspace-doc-table-row"
+                                        className="workspace-doc-card"
                                         key={item.id}
                                       >
                                         <button
                                           type="button"
-                                          className="workspace-doc-table-link is-compact"
+                                          className="workspace-doc-card-body"
                                           onClick={() =>
                                             void openDocument(item.id, space.id)
                                           }
                                         >
-                                          <div className="workspace-doc-table-thumb">
+                                          <div className="workspace-doc-preview">
                                             {client ? (
                                               <WorkspaceDocThumbnail
                                                 ownerWindow={ownerWindow}
@@ -2630,79 +2656,151 @@ export const WorkspaceView = ({
                                                 doc={item.id}
                                                 updatedAt={item.updatedAt}
                                                 theme={theme}
-                                                compact
                                               />
                                             ) : (
-                                              file
+                                              <span
+                                                className="workspace-doc-preview-icon"
+                                                aria-hidden="true"
+                                              >
+                                                {file}
+                                              </span>
                                             )}
                                           </div>
-                                          <span className="workspace-doc-table-name">
-                                            <strong>{item.name}</strong>
-                                          </span>
-                                          <time className="workspace-doc-table-time workspace-tabular">
-                                            {formatRelativeTime(item.updatedAt)}
-                                          </time>
                                         </button>
-                                        {renderDocActions(
-                                          item,
-                                          space.id,
-                                          false,
-                                        )}
+                                        <div className="workspace-doc-card-meta-row">
+                                          <button
+                                            type="button"
+                                            className="workspace-doc-card-text-btn"
+                                            onClick={() =>
+                                              void openDocument(
+                                                item.id,
+                                                space.id,
+                                              )
+                                            }
+                                          >
+                                            <strong>{item.name}</strong>
+                                            <small className="workspace-tabular">
+                                              {formatRelativeTime(
+                                                item.updatedAt,
+                                              )}
+                                            </small>
+                                          </button>
+                                          {renderDocActions(
+                                            item,
+                                            space.id,
+                                            false,
+                                          )}
+                                        </div>
                                       </li>
                                     ))}
                                   </ul>
-                                  {hasMoreDocs && (
-                                    <button
-                                      type="button"
-                                      className="workspace-shelf-view-all-row"
-                                      onClick={() =>
-                                        void navigate(workspaceHash(space.id))
-                                      }
-                                    >
-                                      <span>
-                                        {t("workspace.viewAllDocuments", {
-                                          count: totalForSpace,
-                                        })}
-                                      </span>
-                                      <ArrowRightIcon />
-                                    </button>
+                                ) : (
+                                  <div className="workspace-doc-table-wrap is-shelf-list">
+                                    <ul className="workspace-doc-table">
+                                      {previewDocs.map((item) => (
+                                        <li
+                                          className="workspace-doc-table-row"
+                                          key={item.id}
+                                        >
+                                          <button
+                                            type="button"
+                                            className="workspace-doc-table-link is-compact"
+                                            onClick={() =>
+                                              void openDocument(
+                                                item.id,
+                                                space.id,
+                                              )
+                                            }
+                                          >
+                                            <div className="workspace-doc-table-thumb">
+                                              {client ? (
+                                                <WorkspaceDocThumbnail
+                                                  ownerWindow={ownerWindow}
+                                                  client={client}
+                                                  ws={space.id}
+                                                  doc={item.id}
+                                                  updatedAt={item.updatedAt}
+                                                  theme={theme}
+                                                  compact
+                                                />
+                                              ) : (
+                                                file
+                                              )}
+                                            </div>
+                                            <span className="workspace-doc-table-name">
+                                              <strong>{item.name}</strong>
+                                            </span>
+                                            <time className="workspace-doc-table-time workspace-tabular">
+                                              {formatRelativeTime(
+                                                item.updatedAt,
+                                              )}
+                                            </time>
+                                          </button>
+                                          {renderDocActions(
+                                            item,
+                                            space.id,
+                                            false,
+                                          )}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                    {hasMoreDocs && (
+                                      <button
+                                        type="button"
+                                        className="workspace-shelf-view-all-row"
+                                        onClick={() =>
+                                          void navigate(workspaceHash(space.id))
+                                        }
+                                      >
+                                        <span>
+                                          {t("workspace.viewAllDocuments", {
+                                            count: totalForSpace,
+                                          })}
+                                        </span>
+                                        <ArrowRightIcon />
+                                      </button>
+                                    )}
+                                  </div>
+                                )
+                              ) : (
+                                <div className="workspace-shelf-empty">
+                                  <span>
+                                    {t("workspace.emptyWorkspaceShelf")}
+                                  </span>
+                                  {canManage && (
+                                    <div className="workspace-shelf-empty-actions">
+                                      <button
+                                        type="button"
+                                        className="workspace-shelf-new"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          void newDocumentIn(space.id, null)
+                                        }
+                                      >
+                                        {PlusIcon}
+                                        <span>
+                                          {t("workspace.newDocument")}
+                                        </span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="workspace-shelf-import-btn"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          void triggerFileImport(space.id)
+                                        }
+                                      >
+                                        {LoadIcon}
+                                        <span>
+                                          {t("workspace.importScene")}
+                                        </span>
+                                      </button>
+                                    </div>
                                   )}
                                 </div>
-                              )
-                            ) : (
-                              <div className="workspace-shelf-empty">
-                                <span>
-                                  {t("workspace.emptyWorkspaceShelf")}
-                                </span>
-                                {canManage && (
-                                  <div className="workspace-shelf-empty-actions">
-                                    <button
-                                      type="button"
-                                      className="workspace-btn-subtle"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void newDocumentIn(space.id, null)
-                                      }
-                                    >
-                                      {PlusIcon}
-                                      <span>{t("workspace.newDocument")}</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="workspace-shelf-import-btn"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        void triggerFileImport(space.id)
-                                      }
-                                    >
-                                      {LoadIcon}
-                                      <span>{t("workspace.importScene")}</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                              )}
+                            </div>
+                          )}
                         </article>
                       );
                     },
