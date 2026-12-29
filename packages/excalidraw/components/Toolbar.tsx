@@ -3,13 +3,23 @@ import { useState } from "react";
 
 import { KEYS } from "@excalidraw/common";
 
+import {
+  actionFitContainerToText,
+  hasFitContainerTargets,
+} from "../actions/actionBoundText";
+import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { trackEvent } from "../analytics";
 import { useTunnels } from "../context/tunnels";
 import { getFoldedTools } from "../hooks/useToolbarFolding";
 import { t } from "../i18n";
 
-import { useEditorInterface, useStylesPanelMode } from "./App.context";
+import {
+  useEditorInterface,
+  useExcalidrawActionManager,
+  useStylesPanelMode,
+} from "./App.context";
 import { HintViewer } from "./HintViewer";
+import { IconButton } from "./IconButton";
 import { Island } from "./Island";
 import { LockButton } from "./LockButton";
 import { PenModeButton } from "./PenModeButton";
@@ -26,6 +36,7 @@ import {
   MagicIcon,
   mermaidLogoIcon,
   DotsIcon,
+  textAutoResizeIcon,
 } from "./icons";
 import {
   ArrowToolButton,
@@ -275,10 +286,16 @@ export const Toolbar = ({
   foldedCount?: number;
 }) => {
   const editorInterface = useEditorInterface();
+  const actionManager = useExcalidrawActionManager();
   const isCompactStylesPanel = useStylesPanelMode() === "compact";
 
   const activeTool = appState.activeTool;
   const toolProps = { app, activeTool };
+  const fitContainerLabel = t("labels.fitContainerToText");
+  const fitContainerShortcut =
+    getShortcutFromShortcutName("fitContainerToText");
+  const canFitContainerToText =
+    !appState.viewModeEnabled && hasFitContainerTargets(appState, app);
 
   const foldedTools = getFoldedTools(foldedCount);
   const shows = (type: FoldableToolType) => !foldedTools.includes(type);
@@ -311,21 +328,34 @@ export const Toolbar = ({
           />
         )}
         {app.props.activeTool == null && (
-          <>
-            <LockButton
-              checked={appState.activeTool.locked}
-              onChange={onLockToggle}
-              title={t("toolBar.lock")}
-              // the active tool — including its lock state — is host-controlled
-              disabled={app.props.activeTool != null}
-            />
-
-            <div
-              className="App-toolbar__divider"
-              style={{ marginRight: "0.25rem" }}
-            />
-          </>
+          <LockButton
+            checked={appState.activeTool.locked}
+            onChange={onLockToggle}
+            title={t("toolBar.lock")}
+            // the active tool — including its lock state — is host-controlled
+            disabled={app.props.activeTool != null}
+          />
         )}
+        <IconButton
+          type="button"
+          icon={textAutoResizeIcon}
+          keyBindingLabel={fitContainerShortcut}
+          disabled={!canFitContainerToText}
+          title={
+            fitContainerShortcut
+              ? `${fitContainerLabel} — ${fitContainerShortcut}`
+              : fitContainerLabel
+          }
+          aria-label={fitContainerLabel}
+          data-testid="toolbar-fit-container-to-text"
+          onClick={() => {
+            actionManager.executeAction(actionFitContainerToText, "ui");
+          }}
+        />
+        <div
+          className="App-toolbar__divider"
+          style={{ marginRight: "0.25rem" }}
+        />
 
         <HandToolButton {...toolProps} hideKeyBinding />
         {isCompactStylesPanel ? (

@@ -1,17 +1,16 @@
 import {
   BOUND_TEXT_PADDING,
-  CODES,
   KEYS,
   ROUNDNESS,
   STICKY_NOTE_BODY_INSET_Y,
   STICKY_NOTE_MIN_SIZE,
   STICKY_NOTE_PADDING,
   TEXT_ALIGN,
-  TEXT_MAX_WRAP_WIDTH,
   VERTICAL_ALIGN,
   arrayToMap,
   getFontString,
   isTransparent,
+  matchKey,
 } from "@excalidraw/common";
 import {
   containerGrowsWithBoundText,
@@ -31,6 +30,7 @@ import {
   DEFAULT_BOUND_TEXT_LABEL_POSITION,
   computeBoundTextPosition,
   computeContainerDimensionForBoundText,
+  getBoundTextAngle,
   getBoundTextElement,
   getBoundTextMaxWidth,
   normalizeStickyNoteFontSize,
@@ -479,19 +479,34 @@ export const wrapTextsInContainers = (
   };
 };
 
+export const FIT_CONTAINER_MAX_WIDTH = 400;
+const FIT_CONTAINER_MIN_PADDING_X = 12;
+const FIT_CONTAINER_MIN_PADDING_Y = 8;
+const FIT_CONTAINER_PADDING_X_RATIO = 0.8;
+const FIT_CONTAINER_PADDING_Y_RATIO = 0.5;
+
+export const getFitContainerPadding = (fontSize: number) => ({
+  x: Math.max(
+    FIT_CONTAINER_MIN_PADDING_X,
+    Math.round(fontSize * FIT_CONTAINER_PADDING_X_RATIO),
+  ),
+  y: Math.max(
+    FIT_CONTAINER_MIN_PADDING_Y,
+    Math.round(fontSize * FIT_CONTAINER_PADDING_Y_RATIO),
+  ),
+});
+
 const getFitContainerTargets = (
   selectedElements: readonly NonDeletedExcalidrawElement[],
   elementsMap: ElementsMap,
 ) => {
-  const candidates =
-    selectedElements.length > 0 ? selectedElements : elementsMap.values();
   const targets: {
     container: NonDeleted<ExcalidrawTextContainer>;
     textElement: NonDeleted<ExcalidrawTextElementWithContainer>;
   }[] = [];
   const seenContainerIds = new Set<ExcalidrawElement["id"]>();
 
-  for (const element of candidates) {
+  for (const element of selectedElements) {
     if (!isNonDeletedElement(element)) {
       continue;
     }
@@ -531,8 +546,8 @@ const getFitContainerTargets = (
   return targets;
 };
 
-const hasFitContainerTargets = (
-  appState: Readonly<AppState>,
+export const hasFitContainerTargets = (
+  appState: Readonly<Pick<AppState, "selectedElementIds">>,
   app: AppClassProperties,
 ) =>
   getFitContainerTargets(
@@ -595,15 +610,27 @@ export const fitContainersToBoundText = (
     );
     const measure = (text: string) =>
       measureText(text, font, textElement.lineHeight, renderEnvironment);
+    const fitPadding = getFitContainerPadding(textElement.fontSize);
+    const extraPaddingX = Math.max(0, fitPadding.x - BOUND_TEXT_PADDING);
+    const extraPaddingY = Math.max(0, fitPadding.y - BOUND_TEXT_PADDING);
     const getContainerWidth = (textWidth: number) =>
       isSticky
         ? Math.max(
             Math.ceil(textWidth) + STICKY_NOTE_PADDING * 2,
             STICKY_NOTE_MIN_SIZE,
           )
-        : computeContainerDimensionForBoundText(textWidth, container.type);
+        : computeContainerDimensionForBoundText(
+            textWidth + extraPaddingX * 2,
+            container.type,
+          );
     const getTextWidth = (width: number) =>
-      getBoundTextMaxWidth({ ...container, width }, textElement);
+      isSticky
+        ? getBoundTextMaxWidth({ ...container, width }, textElement)
+        : Math.max(
+            1,
+            getBoundTextMaxWidth({ ...container, width }, textElement) -
+              extraPaddingX * 2,
+          );
     const wrapAtContainerWidth = (width: number) =>
       wrapText(
         textElement.originalText,
@@ -614,7 +641,7 @@ export const fitContainersToBoundText = (
 
     let nextWidth = Math.min(
       getContainerWidth(measure(textElement.originalText).width),
-      TEXT_MAX_WRAP_WIDTH,
+      FIT_CONTAINER_MAX_WIDTH,
     );
     let nextText = wrapAtContainerWidth(nextWidth);
     let metrics = measure(nextText);
@@ -629,7 +656,10 @@ export const fitContainersToBoundText = (
           Math.ceil(metrics.height) + STICKY_NOTE_BODY_INSET_Y,
           STICKY_NOTE_MIN_SIZE,
         )
-      : computeContainerDimensionForBoundText(metrics.height, container.type);
+      : computeContainerDimensionForBoundText(
+          metrics.height + extraPaddingY * 2,
+          container.type,
+        );
     const anchor =
       container.type === "rectangle"
         ? getTextAnchorRatios(textElement)
@@ -685,7 +715,26 @@ export const fitContainersToBoundText = (
           height: nextHeight,
         });
       }
-      redrawTextBoundingBox(textElement, container, scene, renderEnvironment);
+      const nextTextAngle = getBoundTextAngle(container);
+      const { x: nextTextX, y: nextTextY } = computeBoundTextPosition(
+        container,
+        {
+          ...textElement,
+          text: nextText,
+          width: metrics.width,
+          height: metrics.height,
+          angle: nextTextAngle,
+        },
+        scene.getNonDeletedElementsMap(),
+      );
+      scene.mutateElement(textElement, {
+        text: nextText,
+        width: metrics.width,
+        height: metrics.height,
+        angle: nextTextAngle,
+        x: nextTextX,
+        y: nextTextY,
+      });
       updateBoundElements(container, scene, { renderEnvironment });
     }
     didUpdate = true;
@@ -702,11 +751,11 @@ export const actionFitContainerToText = register({
   predicate: (_elements, appState, _, app) =>
     hasFitContainerTargets(appState, app),
   keyTest: (event, appState, _elements, app) =>
-    event.shiftKey &&
-    event.altKey &&
+    !event.shiftKey &&
+    !event.altKey &&
     !event[KEYS.CTRL_OR_CMD] &&
     !event.repeat &&
-    event.code === CODES.F &&
+    matchKey(event, KEYS.C) &&
     !appState.selectedElementsAreBeingDragged &&
     !appState.isResizing &&
     !appState.isRotating &&

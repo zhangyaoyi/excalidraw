@@ -131,7 +131,7 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   wrapSelectionInFrame: [],
   toggleWrap: [getShortcutKey("W")],
   autoResize: [getShortcutKey("Alt+W")],
-  fitContainerToText: [getShortcutKey("Shift+Alt+F")],
+  fitContainerToText: [getShortcutKey("C")],
   toolLock: [getShortcutKey("Q")],
 };
 

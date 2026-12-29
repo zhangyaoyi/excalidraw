@@ -50,10 +50,7 @@ import {
   distributeHorizontally,
   distributeVertically,
 } from "../actions";
-import {
-  actionFitContainerToText,
-  actionWrapTextInContainer,
-} from "../actions/actionBoundText";
+import { actionWrapTextInContainer } from "../actions/actionBoundText";
 import { actionPaste } from "../actions/actionClipboard";
 import { actionCopyElementLink } from "../actions/actionElementLink";
 import { actionUnlockAllElements } from "../actions/actionElementLock";
@@ -288,7 +285,6 @@ export class AppContextMenu {
         actionSelectAll,
         actionAlignCanvasCenters,
         alignCanvasCentersRangeSubmenu,
-        actionFitContainerToText,
         actionUnlockAllElements,
         CONTEXT_MENU_SEPARATOR,
         actionToggleGridMode,
@@ -341,7 +337,6 @@ export class AppContextMenu {
       CONTEXT_MENU_SEPARATOR,
       actionGroup,
       actionTextAutoResize,
-      actionFitContainerToText,
       actionUnbindText,
       actionBindText,
       actionWrapTextInContainer,

@@ -661,63 +661,6 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
             strokeWidth="1.5"
           >
             <path
-              d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M5 7v10"
-            />
-            <path
-              d="M7 5h10"
-            />
-            <path
-              d="M7 19h10"
-            />
-            <path
-              d="M19 7v10"
-            />
-            <path
-              d="M10 10h4"
-            />
-            <path
-              d="M12 14v-4"
-            />
-          </g>
-        </svg>,
-        "keyTest": [Function],
-        "label": "labels.fitContainerToText",
-        "name": "fitContainerToText",
-        "perform": [Function],
-        "predicate": [Function],
-        "trackEvent": {
-          "category": "element",
-        },
-      },
-      {
-        "icon": <svg
-          aria-hidden="true"
-          className=""
-          fill="none"
-          focusable="false"
-          role="img"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <g
-            strokeWidth="1.5"
-          >
-            <path
               d="M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 0 -2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2"
             />
             <path
@@ -3911,63 +3854,6 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
             strokeWidth="1.5"
           >
             <path
-              d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M5 7v10"
-            />
-            <path
-              d="M7 5h10"
-            />
-            <path
-              d="M7 19h10"
-            />
-            <path
-              d="M19 7v10"
-            />
-            <path
-              d="M10 10h4"
-            />
-            <path
-              d="M12 14v-4"
-            />
-          </g>
-        </svg>,
-        "keyTest": [Function],
-        "label": "labels.fitContainerToText",
-        "name": "fitContainerToText",
-        "perform": [Function],
-        "predicate": [Function],
-        "trackEvent": {
-          "category": "element",
-        },
-      },
-      {
-        "icon": <svg
-          aria-hidden="true"
-          className=""
-          fill="none"
-          focusable="false"
-          role="img"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <g
-            strokeWidth="1.5"
-          >
-            <path
               d="M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 0 -2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2"
             />
             <path
@@ -6145,63 +6031,6 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
             strokeWidth="1.5"
           >
             <path
-              d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M5 7v10"
-            />
-            <path
-              d="M7 5h10"
-            />
-            <path
-              d="M7 19h10"
-            />
-            <path
-              d="M19 7v10"
-            />
-            <path
-              d="M10 10h4"
-            />
-            <path
-              d="M12 14v-4"
-            />
-          </g>
-        </svg>,
-        "keyTest": [Function],
-        "label": "labels.fitContainerToText",
-        "name": "fitContainerToText",
-        "perform": [Function],
-        "predicate": [Function],
-        "trackEvent": {
-          "category": "element",
-        },
-      },
-      {
-        "icon": <svg
-          aria-hidden="true"
-          className=""
-          fill="none"
-          focusable="false"
-          role="img"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <g
-            strokeWidth="1.5"
-          >
-            <path
               d="M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 0 -2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2"
             />
             <path
@@ -8183,63 +8012,6 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
           stroke="currentColor"
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <g
-            strokeWidth="1.5"
-          >
-            <path
-              d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M5 7v10"
-            />
-            <path
-              d="M7 5h10"
-            />
-            <path
-              d="M7 19h10"
-            />
-            <path
-              d="M19 7v10"
-            />
-            <path
-              d="M10 10h4"
-            />
-            <path
-              d="M12 14v-4"
-            />
-          </g>
-        </svg>,
-        "keyTest": [Function],
-        "label": "labels.fitContainerToText",
-        "name": "fitContainerToText",
-        "perform": [Function],
-        "predicate": [Function],
-        "trackEvent": {
-          "category": "element",
-        },
-      },
-      {
-        "icon": <svg
-          aria-hidden="true"
-          className=""
-          fill="none"
-          focusable="false"
-          role="img"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
           viewBox="0 0 20 20"
         >
           <g>
@@ -9446,63 +9218,6 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "keyTest": [Function],
         "label": "labels.autoResize",
         "name": "autoResize",
-        "perform": [Function],
-        "predicate": [Function],
-        "trackEvent": {
-          "category": "element",
-        },
-      },
-      {
-        "icon": <svg
-          aria-hidden="true"
-          className=""
-          fill="none"
-          focusable="false"
-          role="img"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <g
-            strokeWidth="1.5"
-          >
-            <path
-              d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M5 7v10"
-            />
-            <path
-              d="M7 5h10"
-            />
-            <path
-              d="M7 19h10"
-            />
-            <path
-              d="M19 7v10"
-            />
-            <path
-              d="M10 10h4"
-            />
-            <path
-              d="M12 14v-4"
-            />
-          </g>
-        </svg>,
-        "keyTest": [Function],
-        "label": "labels.fitContainerToText",
-        "name": "fitContainerToText",
         "perform": [Function],
         "predicate": [Function],
         "trackEvent": {
@@ -11450,63 +11165,6 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "keyTest": [Function],
         "label": "labels.autoResize",
         "name": "autoResize",
-        "perform": [Function],
-        "predicate": [Function],
-        "trackEvent": {
-          "category": "element",
-        },
-      },
-      {
-        "icon": <svg
-          aria-hidden="true"
-          className=""
-          fill="none"
-          focusable="false"
-          role="img"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          viewBox="0 0 24 24"
-        >
-          <g
-            strokeWidth="1.5"
-          >
-            <path
-              d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
-            />
-            <path
-              d="M5 7v10"
-            />
-            <path
-              d="M7 5h10"
-            />
-            <path
-              d="M7 19h10"
-            />
-            <path
-              d="M19 7v10"
-            />
-            <path
-              d="M10 10h4"
-            />
-            <path
-              d="M12 14v-4"
-            />
-          </g>
-        </svg>,
-        "keyTest": [Function],
-        "label": "labels.fitContainerToText",
-        "name": "fitContainerToText",
         "perform": [Function],
         "predicate": [Function],
         "trackEvent": {

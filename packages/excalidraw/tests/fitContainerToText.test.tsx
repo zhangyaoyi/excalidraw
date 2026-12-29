@@ -1,12 +1,12 @@
 import React from "react";
 
 import {
+  BOUND_TEXT_PADDING,
   CODES,
   STICKY_NOTE_BODY_INSET_Y,
   STICKY_NOTE_MIN_SIZE,
   STICKY_NOTE_PADDING,
   TEXT_ALIGN,
-  TEXT_MAX_WRAP_WIDTH,
   VERTICAL_ALIGN,
   getFontString,
 } from "@excalidraw/common";
@@ -30,7 +30,11 @@ import type {
   ExcalidrawTextElementWithContainer,
 } from "@excalidraw/element/types";
 
-import { actionFitContainerToText } from "../actions/actionBoundText";
+import {
+  FIT_CONTAINER_MAX_WIDTH,
+  actionFitContainerToText,
+  getFitContainerPadding,
+} from "../actions/actionBoundText";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -139,13 +143,30 @@ const expectFittedDimensions = (
     text.lineHeight,
     h.app.renderEnvironment,
   );
+  const fitPadding = getFitContainerPadding(text.fontSize);
+  const extraX = Math.max(0, fitPadding.x - BOUND_TEXT_PADDING);
+  const extraY = Math.max(0, fitPadding.y - BOUND_TEXT_PADDING);
   expect(text.text).toBe(text.originalText);
   expect(updated.width).toBe(
-    computeContainerDimensionForBoundText(metrics.width, type),
+    computeContainerDimensionForBoundText(metrics.width + extraX * 2, type),
   );
   expect(updated.height).toBe(
-    computeContainerDimensionForBoundText(metrics.height, type),
+    computeContainerDimensionForBoundText(metrics.height + extraY * 2, type),
   );
+  if (
+    type === "rectangle" &&
+    text.textAlign === TEXT_ALIGN.CENTER &&
+    text.verticalAlign === VERTICAL_ALIGN.MIDDLE
+  ) {
+    expect(text.x - updated.x).toBeGreaterThanOrEqual(fitPadding.x);
+    expect(
+      updated.x + updated.width - (text.x + text.width),
+    ).toBeGreaterThanOrEqual(fitPadding.x);
+    expect(text.y - updated.y).toBeGreaterThanOrEqual(fitPadding.y);
+    expect(
+      updated.y + updated.height - (text.y + text.height),
+    ).toBeGreaterThanOrEqual(fitPadding.y);
+  }
   return { updated, text };
 };
 
@@ -163,7 +184,7 @@ describe("fitContainerToText", () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
   });
 
-  it("shows in context menu for a container with bound text and hides for an empty container", () => {
+  it("renders next to the lock button, not in context menus, and fits selected containers on click", () => {
     const emptyRect = API.createElement({
       id: "empty",
       type: "rectangle",
@@ -182,7 +203,21 @@ describe("fitContainerToText", () => {
     });
     setupPairs([pair], [emptyRect]);
 
+    const lockButton = queryByTestId(
+      GlobalTestState.renderResult.container,
+      "toolbar-lock",
+    );
+    const fitButton = queryByTestId(
+      GlobalTestState.renderResult.container,
+      "toolbar-fit-container-to-text",
+    ) as HTMLButtonElement | null;
+    expect(lockButton).not.toBeNull();
+    expect(fitButton).not.toBeNull();
+    expect(lockButton!.nextElementSibling).toBe(fitButton);
+    expect(fitButton!.disabled).toBe(true);
+
     API.setSelectedElements([emptyRect]);
+    expect(fitButton!.disabled).toBe(true);
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
       clientX: 40,
@@ -193,24 +228,24 @@ describe("fitContainerToText", () => {
     ).toBeNull();
 
     API.setSelectedElements([pair.container]);
+    expect(fitButton!.disabled).toBe(false);
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
       clientX: 250,
       clientY: 40,
     });
-    const menuItem = queryByTestId(
-      UI.queryContextMenu()!,
-      "fitContainerToText",
-    );
-    expect(menuItem).not.toBeNull();
-    fireEvent.click(menuItem!);
+    expect(
+      queryByTestId(UI.queryContextMenu()!, "fitContainerToText"),
+    ).toBeNull();
+
+    fireEvent.click(fitButton!);
 
     const { updated } = expectFittedDimensions("with-text", "rectangle");
     expect(updated.x + updated.width / 2).toBeCloseTo(200 + 240 / 2);
     expect(updated.y + updated.height / 2).toBeCloseTo(0 + 160 / 2);
   });
 
-  it("triggers with Shift+Alt+F, unwraps auto-wrapped text, and preserves explicit line breaks", () => {
+  it("triggers with C, unwraps auto-wrapped text, and preserves explicit line breaks", () => {
     const originalText = "Hello world from Excalidraw\nSecond line";
     const pair = createContainerWithText({
       id: "wrapped",
@@ -225,10 +260,8 @@ describe("fitContainerToText", () => {
 
     API.setSelectedElements([pair.container]);
     fireEvent.keyDown(document, {
-      code: CODES.F,
-      key: "F",
-      shiftKey: true,
-      altKey: true,
+      code: CODES.C,
+      key: "c",
     });
 
     const { updated } = expectFittedDimensions("wrapped", "rectangle");
@@ -279,22 +312,35 @@ describe("fitContainerToText", () => {
       const label = getById<ExcalidrawTextElementWithContainer>(
         pair.textElement.id,
       );
-      expect(container.width).toBe(TEXT_MAX_WRAP_WIDTH);
+      const fitPadding = getFitContainerPadding(label.fontSize);
+      const extraX = Math.max(0, fitPadding.x - BOUND_TEXT_PADDING);
+      const extraY = Math.max(0, fitPadding.y - BOUND_TEXT_PADDING);
+      expect(container.width).toBe(FIT_CONTAINER_MAX_WIDTH);
       expect(label.originalText).toBe(originalText);
       expect(label.text.split("\n\n")[0].split("\n").length).toBeGreaterThan(1);
-      expect(label.text.replace(/\n/g, "")).toBe(
-        originalText.replace(/\n/g, ""),
+      expect(label.text.replace(/\s+/g, "")).toBe(
+        originalText.replace(/\s+/g, ""),
       );
-      expect(label.text).toMatch(/\n\nSecond paragraph$/);
+      expect(label.text).toMatch(/\n\nSecond\s+paragraph$/);
       expect(label.width).toBeLessThanOrEqual(
-        getBoundTextMaxWidth(container, label),
+        getBoundTextMaxWidth(container, label) - extraX * 2,
       );
       expect(container.height).toBe(
-        computeContainerDimensionForBoundText(label.height, type),
+        computeContainerDimensionForBoundText(label.height + extraY * 2, type),
       );
       expect(label.height).toBeLessThanOrEqual(
-        getBoundTextMaxHeight(container, label),
+        getBoundTextMaxHeight(container, label) - extraY * 2,
       );
+      if (type === "rectangle") {
+        expect(label.x - container.x).toBeGreaterThanOrEqual(fitPadding.x);
+        expect(
+          container.x + container.width - (label.x + label.width),
+        ).toBeGreaterThanOrEqual(fitPadding.x);
+        expect(label.y - container.y).toBeGreaterThanOrEqual(fitPadding.y);
+        expect(
+          container.y + container.height - (label.y + label.height),
+        ).toBeGreaterThanOrEqual(fitPadding.y);
+      }
       expect(
         actionFitContainerToText.perform(
           h.app.scene.getElementsIncludingDeleted(),
@@ -363,7 +409,7 @@ describe("fitContainerToText", () => {
       );
       expect(updatedNote.width).toBe(
         wraps
-          ? TEXT_MAX_WRAP_WIDTH
+          ? FIT_CONTAINER_MAX_WIDTH
           : Math.max(
               Math.ceil(metrics.width) + STICKY_NOTE_PADDING * 2,
               STICKY_NOTE_MIN_SIZE,
@@ -484,7 +530,7 @@ describe("fitContainerToText", () => {
     ).toBe(false);
   });
 
-  it("shows in canvas context menu when nothing is selected and fits all boxes", () => {
+  it("only fits selected containers and does nothing when nothing is selected", () => {
     const rect1 = createContainerWithText({
       id: "c1",
       width: 360,
@@ -501,20 +547,46 @@ describe("fitContainerToText", () => {
     setupPairs([rect1, rect2]);
 
     API.setSelectedElements([]);
+    const fitButton = queryByTestId(
+      GlobalTestState.renderResult.container,
+      "toolbar-fit-container-to-text",
+    ) as HTMLButtonElement | null;
+    expect(fitButton).not.toBeNull();
+    expect(fitButton!.disabled).toBe(true);
+    expect(
+      actionFitContainerToText.predicate!(
+        h.elements,
+        h.state,
+        h.app.props,
+        h.app,
+      ),
+    ).toBe(false);
+    expect(
+      actionFitContainerToText.perform(
+        h.app.scene.getElementsIncludingDeleted(),
+        h.state,
+        null,
+        h.app,
+      ),
+    ).toBe(false);
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
       clientX: 10,
       clientY: 10,
     });
-    const menuItem = queryByTestId(
-      UI.queryContextMenu()!,
-      "fitContainerToText",
-    );
-    expect(menuItem).not.toBeNull();
-    fireEvent.click(menuItem!);
+    expect(
+      queryByTestId(UI.queryContextMenu()!, "fitContainerToText"),
+    ).toBeNull();
+    expect(getById<ExcalidrawTextContainer>("c1").width).toBe(360);
+    expect(getById<ExcalidrawTextContainer>("c2").width).toBe(380);
+
+    API.setSelectedElements([rect1.container]);
+    expect(fitButton!.disabled).toBe(false);
+    fireEvent.click(fitButton!);
 
     expectFittedDimensions("c1", "rectangle");
-    expectFittedDimensions("c2", "rectangle");
+    expect(getById<ExcalidrawTextContainer>("c2").width).toBe(380);
+    expect(getById<ExcalidrawTextContainer>("c2").height).toBe(220);
 
     const emptyRect = API.createElement({
       id: "empty-only",
@@ -528,6 +600,7 @@ describe("fitContainerToText", () => {
       API.setElements([...h.elements, emptyRect]);
     });
     API.setSelectedElements([emptyRect]);
+    expect(fitButton!.disabled).toBe(true);
     expect(
       actionFitContainerToText.predicate!(
         h.elements,
