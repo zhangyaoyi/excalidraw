@@ -18,6 +18,7 @@ import {
   actionZoomIn,
   actionZoomOut,
   actionZoomToFit,
+  actionZoomToFitSelection,
   actionZoomToFitSelectionInViewport,
 } from "../actions/actionCanvas";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
@@ -938,6 +939,7 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
       | typeof actionZoomOut
       | typeof actionResetZoom
       | typeof actionZoomToFit
+      | typeof actionZoomToFitSelection
       | typeof actionZoomToFitSelectionInViewport,
     label: string,
     {
@@ -986,8 +988,12 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
           actionZoomToFitSelectionInViewport,
           t("helpDialog.zoomToSelection"),
         )}
+        {renderItem(
+          actionZoomToFitSelection,
+          t("labels.zoomToFitSelection"),
+        )}
         {/* Shift+0 rather than its primary CtrlOrCmd+0, in line with the
-            Shift+1/2 above (it accepts both) */}
+            Shift+1/2/3 above (it accepts both) */}
         {renderItem(actionResetZoom, t("buttons.resetZoom"), {
           shortcut: getShortcutKey("Shift+0"),
         })}

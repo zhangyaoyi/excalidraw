@@ -49,6 +49,7 @@ describe("zoom menu", () => {
       "zoom-menu-zoomOut",
       "zoom-menu-zoomToFit",
       "zoom-menu-zoomToFitSelectionInViewport",
+      "zoom-menu-zoomToFitSelection",
       "zoom-menu-resetZoom",
     ]);
     const getItem = (name: string) =>
@@ -56,6 +57,9 @@ describe("zoom menu", () => {
     expect(getItem("zoomToFit").textContent).toBe("Zoom to fitShift+1");
     expect(getItem("zoomToFitSelectionInViewport").textContent).toBe(
       "Zoom to selectionShift+2",
+    );
+    expect(getItem("zoomToFitSelection").textContent).toBe(
+      "Zoom to fit selectionShift+3",
     );
     expect(getItem("resetZoom").textContent).toBe("Reset zoomShift+0");
 

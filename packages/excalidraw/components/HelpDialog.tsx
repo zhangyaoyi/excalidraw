@@ -284,6 +284,10 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               shortcuts={["Shift+2"]}
             />
             <Shortcut
+              label={t("labels.zoomToFitSelection")}
+              shortcuts={["Shift+3"]}
+            />
+            <Shortcut
               label={t("helpDialog.movePageUpDown")}
               shortcuts={["PgUp/PgDn"]}
             />
